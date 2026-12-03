@@ -1,0 +1,125 @@
+// Package sim holds the authoritative, terminal-independent ship simulation.
+package sim
+
+import "math"
+
+type Vec2 struct{ X, Y float64 }
+
+func (v Vec2) Add(w Vec2) Vec2      { return Vec2{v.X + w.X, v.Y + w.Y} }
+func (v Vec2) Sub(w Vec2) Vec2      { return Vec2{v.X - w.X, v.Y - w.Y} }
+func (v Vec2) Scale(s float64) Vec2 { return Vec2{v.X * s, v.Y * s} }
+func (v Vec2) Len() float64         { return math.Hypot(v.X, v.Y) }
+
+type Ship struct {
+	Position Vec2
+	Velocity Vec2
+	Heading  float64 // radians, 0 points toward positive world Y
+	Throttle float64 // 0..1
+}
+
+type Asteroid struct {
+	ID                     int
+	Position               Vec2
+	Radius, Rotation, Spin float64
+	Seed                   uint32
+}
+type Cloud struct {
+	Center Vec2
+	Radius float64
+	Seed   uint32
+}
+type World struct {
+	Ship      Ship
+	Asteroids []Asteroid
+	Cloud     Cloud
+	Time      float64
+	Paused    bool
+}
+
+type Snapshot struct {
+	Ship                        Ship
+	Asteroids                   []Asteroid
+	Cloud                       Cloud
+	Time                        float64
+	Paused                      bool
+	CloudDensity, SensorQuality float64
+}
+
+func NewWorld() *World {
+	return &World{
+		Asteroids: []Asteroid{
+			{ID: 1, Position: Vec2{-8, 77}, Radius: 11, Spin: .11, Seed: 1001},
+			{ID: 2, Position: Vec2{34, 145}, Radius: 17, Spin: -.075, Seed: 4401},
+			{ID: 3, Position: Vec2{-50, 180}, Radius: 14, Spin: .06, Seed: 3013},
+		},
+		Cloud: Cloud{Center: Vec2{30, 138}, Radius: 125, Seed: 819},
+	}
+}
+
+func clamp(v, lo, hi float64) float64 { return math.Max(lo, math.Min(hi, v)) }
+
+// Turn and ChangeThrottle are validated ship commands, not presentation effects.
+func (w *World) Turn(degrees float64) {
+	w.Ship.Heading = math.Remainder(w.Ship.Heading+degrees*math.Pi/180, 2*math.Pi)
+}
+func (w *World) ChangeThrottle(delta float64) { w.Ship.Throttle = clamp(w.Ship.Throttle+delta, 0, 1) }
+func (w *World) CutThrottle()                 { w.Ship.Throttle = 0 }
+
+// Step is called with a fixed dt; it has no dependency on terminal frame rate.
+func (w *World) Step(dt float64) {
+	if w.Paused || dt <= 0 {
+		return
+	}
+	w.Time += dt
+	density := w.Cloud.DensityAt(w.Ship.Position)
+	direction := Vec2{math.Sin(w.Ship.Heading), math.Cos(w.Ship.Heading)}
+	// Deliberately game-like cloud drag, not realistic interstellar physics.
+	acceleration := direction.Scale(7.5 * w.Ship.Throttle)
+	drag := w.Ship.Velocity.Scale(.012 + density*.19)
+	w.Ship.Velocity = w.Ship.Velocity.Add(acceleration.Sub(drag).Scale(dt))
+	w.Ship.Position = w.Ship.Position.Add(w.Ship.Velocity.Scale(dt))
+	for i := range w.Asteroids {
+		w.Asteroids[i].Rotation += w.Asteroids[i].Spin * dt
+	}
+}
+
+func (w *World) Snapshot() Snapshot {
+	density := w.Cloud.DensityAt(w.Ship.Position)
+	return Snapshot{
+		Ship: w.Ship, Cloud: w.Cloud, Asteroids: append([]Asteroid(nil), w.Asteroids...),
+		Time: w.Time, Paused: w.Paused, CloudDensity: density,
+		SensorQuality: clamp(1-.8*density, .18, 1),
+	}
+}
+
+// DensityAt uses a soft envelope and multi-octave coherent 2D value noise.
+// This field drives physical effects and is also queried by the renderer.
+func (c Cloud) DensityAt(p Vec2) float64 {
+	d := p.Sub(c.Center).Len() / c.Radius
+	if d >= 1 {
+		return 0
+	}
+	envelope := 1 - d*d
+	envelope *= envelope
+	n := .56*noise(p.X*.025, p.Y*.025, c.Seed) + .29*noise(p.X*.057, p.Y*.057, c.Seed+41) + .15*noise(p.X*.13, p.Y*.13, c.Seed+79)
+	return clamp(envelope*(.3+.95*n), 0, 1)
+}
+func fade(x float64) float64 { return x * x * (3 - 2*x) }
+func hash(x, y int64, seed uint32) float64 {
+	n := uint32(x)*0x9e3779b1 ^ uint32(y)*0x85ebca77 ^ seed
+	n ^= n >> 16
+	n *= 0x7feb352d
+	n ^= n >> 15
+	n *= 0x846ca68b
+	n ^= n >> 16
+	return float64(n&0x00ffffff) / 16777215
+}
+func noise(x, y float64, seed uint32) float64 {
+	ix, iy := int64(math.Floor(x)), int64(math.Floor(y))
+	fx, fy := fade(x-math.Floor(x)), fade(y-math.Floor(y))
+	a := hash(ix, iy, seed)
+	b := hash(ix+1, iy, seed)
+	c := hash(ix, iy+1, seed)
+	d := hash(ix+1, iy+1, seed)
+	return (a+(b-a)*fx)*(1-fy) + (c+(d-c)*fx)*fy
+}
