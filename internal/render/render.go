@@ -1,0 +1,266 @@
+// Package render is a small CPU-only perspective renderer, independent of ANSI.
+package render
+
+import (
+	"github.com/ANVF-Postal/StarKing/internal/sim"
+	"math"
+	"math/rand"
+)
+
+type RGB struct{ R, G, B uint8 }
+type Frame struct {
+	W, H   int
+	Pixels []RGB
+	Depth  []float64
+}
+
+func NewFrame(w, h int) *Frame {
+	return &Frame{W: w, H: h, Pixels: make([]RGB, w*h), Depth: make([]float64, w*h)}
+}
+func (f *Frame) At(x, y int) RGB     { return f.Pixels[y*f.W+x] }
+func (f *Frame) Set(x, y int, c RGB) { f.Pixels[y*f.W+x] = c }
+func (f *Frame) Resize(w, h int) {
+	if f.W == w && f.H == h {
+		return
+	}
+	*f = *NewFrame(w, h)
+}
+func blend(a, b RGB, t float64) RGB {
+	t = clamp(t, 0, 1)
+	u := 1 - t
+	return RGB{uint8(float64(a.R)*u + float64(b.R)*t), uint8(float64(a.G)*u + float64(b.G)*t), uint8(float64(a.B)*u + float64(b.B)*t)}
+}
+func clamp(v, lo, hi float64) float64 { return math.Max(lo, math.Min(hi, v)) }
+
+type v3 struct{ x, y, z float64 }
+
+func (v v3) sub(b v3) v3   { return v3{v.x - b.x, v.y - b.y, v.z - b.z} }
+func (v v3) cross(b v3) v3 { return v3{v.y*b.z - v.z*b.y, v.z*b.x - v.x*b.z, v.x*b.y - v.y*b.x} }
+func (v v3) norm() v3 {
+	l := math.Sqrt(v.x*v.x + v.y*v.y + v.z*v.z)
+	if l < 1e-8 {
+		return v3{0, 1, 0}
+	}
+	return v3{v.x / l, v.y / l, v.z / l}
+}
+func (v v3) dot(b v3) float64 { return v.x*b.x + v.y*b.y + v.z*b.z }
+
+type face [3]int
+type mesh struct {
+	vertices []v3
+	faces    []face
+}
+type star struct {
+	x, y, z float64
+	bright  float64
+}
+type Renderer struct {
+	objects map[int]mesh
+	stars   []star
+}
+
+func NewRenderer(asteroids []sim.Asteroid) *Renderer {
+	r := &Renderer{objects: make(map[int]mesh)}
+	for _, a := range asteroids {
+		r.objects[a.ID] = asteroidMesh(a.Seed)
+	}
+	rng := rand.New(rand.NewSource(5142))
+	for i := 0; i < 320; i++ {
+		r.stars = append(r.stars, star{(rng.Float64()*2 - 1) * 1500, (rng.Float64()*2 - 1) * 900, 100 + rng.Float64()*1500, .4 + rng.Float64()*.6})
+	}
+	return r
+}
+
+// A subdivided icosahedron makes a low-poly solid with a genuinely irregular silhouette.
+func asteroidMesh(seed uint32) mesh {
+	p := (1 + math.Sqrt(5)) / 2
+	vs := []v3{{-1, p, 0}, {1, p, 0}, {-1, -p, 0}, {1, -p, 0}, {0, -1, p}, {0, 1, p}, {0, -1, -p}, {0, 1, -p}, {p, 0, -1}, {p, 0, 1}, {-p, 0, -1}, {-p, 0, 1}}
+	fs := []face{{0, 11, 5}, {0, 5, 1}, {0, 1, 7}, {0, 7, 10}, {0, 10, 11}, {1, 5, 9}, {5, 11, 4}, {11, 10, 2}, {10, 7, 6}, {7, 1, 8}, {3, 9, 4}, {3, 4, 2}, {3, 2, 6}, {3, 6, 8}, {3, 8, 9}, {4, 9, 5}, {2, 4, 11}, {6, 2, 10}, {8, 6, 7}, {9, 8, 1}}
+	// Subdivision produces 80 triangles; midpoints are shared to avoid cracks.
+	mids := map[[2]int]int{}
+	getmid := func(a, b int) int {
+		if a > b {
+			a, b = b, a
+		}
+		key := [2]int{a, b}
+		if id, ok := mids[key]; ok {
+			return id
+		}
+		v := v3{(vs[a].x + vs[b].x) / 2, (vs[a].y + vs[b].y) / 2, (vs[a].z + vs[b].z) / 2}
+		vs = append(vs, v)
+		id := len(vs) - 1
+		mids[key] = id
+		return id
+	}
+	sub := make([]face, 0, len(fs)*4)
+	for _, f := range fs {
+		a, b, c := f[0], f[1], f[2]
+		ab, bc, ca := getmid(a, b), getmid(b, c), getmid(c, a)
+		sub = append(sub, face{a, ab, ca}, face{b, bc, ab}, face{c, ca, bc}, face{ab, bc, ca})
+	}
+	rng := rand.New(rand.NewSource(int64(seed)))
+	for i := range vs {
+		v := vs[i].norm()
+		scale := .78 + rng.Float64()*.48
+		vs[i] = v3{v.x * scale, v.y * scale, v.z * scale}
+	}
+	return mesh{vertices: vs, faces: sub}
+}
+
+func (r *Renderer) Render(f *Frame, s sim.Snapshot) {
+	if f.W < 1 || f.H < 1 {
+		return
+	}
+	for i := range f.Pixels {
+		y := i / f.W
+		k := float64(y) / float64(f.H)
+		f.Pixels[i] = RGB{uint8(4 + 3*k), uint8(10 + 5*k), uint8(20 + 8*k)}
+		f.Depth[i] = 1e8
+	}
+	focal := float64(f.H) * .5 / math.Tan(62*math.Pi/360)
+	// Static celestial field rotates with camera orientation, not with ship translation.
+	for _, st := range r.stars {
+		x := st.x*math.Cos(s.Ship.Heading) - st.z*math.Sin(s.Ship.Heading)
+		z := st.x*math.Sin(s.Ship.Heading) + st.z*math.Cos(s.Ship.Heading)
+		if z < 1 {
+			continue
+		}
+		px := int(float64(f.W)/2 + x*focal/z)
+		py := int(float64(f.H)/2 - st.y*focal/z)
+		if px >= 0 && px < f.W && py >= 0 && py < f.H {
+			c := uint8(75 + st.bright*160)
+			f.Set(px, py, RGB{c, c, uint8(math.Min(255, float64(c)*1.1))})
+		}
+	}
+	for _, a := range s.Asteroids {
+		r.drawAsteroid(f, s.Ship, a, focal)
+	}
+	r.applyCloud(f, s, focal)
+	// A small crosshair at the center represents a camera-fixed windshield reticle.
+	cx, cy := f.W/2, f.H/2
+	for j := -3; j <= 3; j++ {
+		if j == 0 {
+			continue
+		}
+		if cx+j >= 0 && cx+j < f.W {
+			idx := cy*f.W + cx + j
+			f.Pixels[idx] = blend(f.Pixels[idx], RGB{75, 183, 154}, .48)
+		}
+	}
+	for j := -3; j <= 3; j++ {
+		if j == 0 {
+			continue
+		}
+		if cy+j >= 0 && cy+j < f.H {
+			idx := (cy+j)*f.W + cx
+			f.Pixels[idx] = blend(f.Pixels[idx], RGB{75, 183, 154}, .48)
+		}
+	}
+}
+func (r *Renderer) drawAsteroid(f *Frame, ship sim.Ship, a sim.Asteroid, focal float64) {
+	m, ok := r.objects[a.ID]
+	if !ok {
+		return
+	}
+	dx := a.Position.X - ship.Position.X
+	dz := a.Position.Y - ship.Position.Y
+	sn, cs := math.Sin(ship.Heading), math.Cos(ship.Heading)
+	center := v3{dx*cs - dz*sn, 0, dx*sn + dz*cs}
+	transformed := make([]v3, len(m.vertices))
+	for i, v := range m.vertices {
+		sy, cy := math.Sin(a.Rotation), math.Cos(a.Rotation)
+		x, z := v.x*cy+v.z*sy, -v.x*sy+v.z*cy
+		y := v.y*math.Cos(a.Rotation*.37) - z*math.Sin(a.Rotation*.37)
+		z = v.y*math.Sin(a.Rotation*.37) + z*math.Cos(a.Rotation*.37)
+		transformed[i] = v3{center.x + x*a.Radius, y * a.Radius, center.z + z*a.Radius}
+	}
+	light := v3{-0.5, .75, -.9}.norm()
+	for fi, tri := range m.faces {
+		v0, v1, v2 := transformed[tri[0]], transformed[tri[1]], transformed[tri[2]]
+		if v0.z <= 1.5 || v1.z <= 1.5 || v2.z <= 1.5 {
+			continue
+		}
+		norm := v1.sub(v0).cross(v2.sub(v0)).norm()
+		shade := clamp(.17+.75*math.Max(0, norm.dot(light)), .14, .94)
+		if fi%7 == 0 {
+			shade *= .84
+		}
+		color := RGB{uint8(32 + 112*shade), uint8(53 + 127*shade), uint8(63 + 128*shade)}
+		rasterTriangle(f, v0, v1, v2, focal, color)
+	}
+}
+func edge(ax, ay, bx, by, px, py float64) float64 { return (px-ax)*(by-ay) - (py-ay)*(bx-ax) }
+func rasterTriangle(f *Frame, a, b, c v3, focal float64, color RGB) {
+	ax, ay := float64(f.W)/2+a.x*focal/a.z, float64(f.H)/2-a.y*focal/a.z
+	bx, by := float64(f.W)/2+b.x*focal/b.z, float64(f.H)/2-b.y*focal/b.z
+	cx, cy := float64(f.W)/2+c.x*focal/c.z, float64(f.H)/2-c.y*focal/c.z
+	area := edge(ax, ay, bx, by, cx, cy)
+	if math.Abs(area) < 1e-6 {
+		return
+	}
+	minx, maxx := int(clamp(math.Floor(math.Min(ax, math.Min(bx, cx))), 0, float64(f.W-1))), int(clamp(math.Ceil(math.Max(ax, math.Max(bx, cx))), 0, float64(f.W-1)))
+	miny, maxy := int(clamp(math.Floor(math.Min(ay, math.Min(by, cy))), 0, float64(f.H-1))), int(clamp(math.Ceil(math.Max(ay, math.Max(by, cy))), 0, float64(f.H-1)))
+	for y := miny; y <= maxy; y++ {
+		for x := minx; x <= maxx; x++ {
+			px, py := float64(x)+.5, float64(y)+.5
+			u := edge(bx, by, cx, cy, px, py) / area
+			v := edge(cx, cy, ax, ay, px, py) / area
+			w := 1 - u - v
+			if u < 0 || v < 0 || w < 0 {
+				continue
+			}
+			invDepth := u/a.z + v/b.z + w/c.z
+			if invDepth <= 0 {
+				continue
+			}
+			z := 1 / invDepth
+			i := y*f.W + x
+			if z >= f.Depth[i] {
+				continue
+			}
+			f.Depth[i] = z
+			if math.Min(u, math.Min(v, w)) < .035 {
+				f.Pixels[i] = blend(color, RGB{11, 24, 32}, .32)
+			} else {
+				f.Pixels[i] = color
+			}
+		}
+	}
+}
+
+// Simple view-ray integration of the same 2D field that affects ship drag.
+// Rays traverse a visual layer around the 2D navigation plane.
+func (r *Renderer) applyCloud(f *Frame, s sim.Snapshot, focal float64) {
+	dx := s.Cloud.Center.Sub(s.Ship.Position)
+	if dx.Len() > s.Cloud.Radius+260 {
+		return
+	}
+	sn, cs := math.Sin(s.Ship.Heading), math.Cos(s.Ship.Heading)
+	depths := [4]float64{25, 65, 112, 175}
+	for y := 0; y < f.H; y++ {
+		for x := 0; x < f.W; x++ {
+			i := y*f.W + x
+			rx := (float64(x) + .5 - float64(f.W)/2) / focal
+			ry := (float64(f.H)/2 - float64(y) - .5) / focal
+			maxDistance := math.Min(f.Depth[i], 205)
+			sum := 0.0
+			for _, depth := range depths {
+				if depth >= maxDistance {
+					continue
+				}
+				elevation := math.Abs(ry * depth)
+				vertical := math.Exp(-math.Pow(elevation/70, 2))
+				worldX := s.Ship.Position.X + (rx*cs+sn)*depth
+				worldY := s.Ship.Position.Y + (-rx*sn+cs)*depth
+				sum += s.Cloud.DensityAt(sim.Vec2{X: worldX, Y: worldY}) * vertical
+			}
+			if sum <= .01 {
+				continue
+			}
+			opacity := clamp(sum*.20, 0, .68)
+			swirl := .5 + .5*math.Sin(float64(x)*.037+float64(y)*.031+s.Time*.04)
+			cloudColor := RGB{uint8(35 + 27*swirl), uint8(64 + 33*swirl), uint8(90 + 70*swirl)}
+			f.Pixels[i] = blend(f.Pixels[i], cloudColor, opacity)
+		}
+	}
+}
