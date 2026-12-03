@@ -1,0 +1,22 @@
+name: Go Cockpit Laboratory
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Test
+        run: go test ./...
+      - name: Vet
+        run: go vet ./...
+      - name: Build
+        run: go build -o starking ./cmd/starking
+      - name: Noninteractive render smoke test
+        run: ./starking --snapshot > /dev/null
