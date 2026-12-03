@@ -6,6 +6,7 @@
 
 ## Document map
 
+- [Run the Cockpit Laboratory](running.md) — Debian/PuTTY requirements, controls, flags, and known limitations.
 - [Game design](game-design.md) — identity, player experience, commerce, objectives, danger, and progression.
 - [Architecture](architecture.md) — simulation boundaries, commands, snapshots, clients, and deployment.
 - [Terminal and rendering](terminal-and-rendering.md) — TUI components, 3D projection, glyph modes, color, and SSH performance.
