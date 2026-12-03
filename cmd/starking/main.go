@@ -1,0 +1,273 @@
+package main
+
+import (
+	"bufio"
+	"flag"
+	"fmt"
+	"math"
+	"os"
+	"os/signal"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/ANVF-Postal/StarKing/internal/cockpit"
+	"github.com/ANVF-Postal/StarKing/internal/render"
+	"github.com/ANVF-Postal/StarKing/internal/sim"
+	"github.com/ANVF-Postal/StarKing/internal/terminal"
+)
+
+func main() {
+	fps := flag.Int("fps", 15, "maximum window frames per second (1..40)")
+	modeOpt := flag.String("mode", "half", "window encoder: half, braille, ascii")
+	colorOpt := flag.String("color", "true", "ANSI color: true, 256")
+	snapshot := flag.Bool("snapshot", false, "print one ASCII scene without terminal control codes and exit")
+	flag.Parse()
+	if *fps < 1 || *fps > 40 {
+		fmt.Fprintln(os.Stderr, "--fps must be 1..40")
+		os.Exit(2)
+	}
+	var view cockpit.ViewMode
+	switch strings.ToLower(*modeOpt) {
+	case "half", "block":
+		view = cockpit.HalfBlock
+	case "braille":
+		view = cockpit.Braille
+	case "ascii":
+		view = cockpit.ASCII
+	default:
+		fmt.Fprintln(os.Stderr, "--mode must be half, braille, or ascii")
+		os.Exit(2)
+	}
+	var color terminal.ColorMode
+	switch strings.ToLower(*colorOpt) {
+	case "true", "24bit", "rgb":
+		color = terminal.TrueColor
+	case "256":
+		color = terminal.Indexed256
+	default:
+		fmt.Fprintln(os.Stderr, "--color must be true or 256")
+		os.Exit(2)
+	}
+	world := sim.NewWorld()
+	renderer := render.NewRenderer(world.Asteroids)
+	if *snapshot {
+		printSnapshot(world, renderer)
+		return
+	}
+	if err := run(world, renderer, view, color, *fps); err != nil {
+		fmt.Fprintln(os.Stderr, "starking:", err)
+		os.Exit(1)
+	}
+}
+func printSnapshot(w *sim.World, r *render.Renderer) {
+	width, height := 100, 32
+	f := render.NewFrame(width*2, height*4)
+	r.Render(f, w.Snapshot())
+	s := terminal.NewScreen(width, height)
+	cockpit.Encode(f, s, 0, 0, cockpit.ASCII)
+	for y := 0; y < s.H; y++ {
+		var line strings.Builder
+		for x := 0; x < s.W; x++ {
+			line.WriteRune(s.Cells[y*s.W+x].Ch)
+		}
+		fmt.Println(strings.TrimRight(line.String(), " "))
+	}
+	fmt.Printf("\nHDG %.1f  POSITION (%.1f, %.1f)  SPEED %.2f\n", w.Ship.Heading*180/math.Pi, w.Ship.Position.X, w.Ship.Position.Y, w.Ship.Velocity.Len())
+}
+func run(world *sim.World, renderer *render.Renderer, view cockpit.ViewMode, color terminal.ColorMode, fps int) error {
+	raw, err := terminal.MakeRaw()
+	if err != nil {
+		return err
+	}
+	defer raw.Restore()
+	terminal.EnterScreen()
+	defer terminal.LeaveScreen()
+	sigs := make(chan os.Signal, 1)
+	signal.Notify(sigs, os.Interrupt, syscall.SIGTERM)
+	defer signal.Stop(sigs)
+	input := make(chan byte, 128)
+	go func() {
+		reader := bufio.NewReader(os.Stdin)
+		for {
+			b, err := reader.ReadByte()
+			if err != nil {
+				close(input)
+				return
+			}
+			select {
+			case input <- b:
+			default:
+			}
+		}
+	}()
+
+	baseTick := time.NewTicker(time.Second / 40)
+	defer baseTick.Stop()
+	resizeTick := time.NewTicker(250 * time.Millisecond)
+	defer resizeTick.Stop()
+	w, h, err := terminal.Size()
+	if err != nil {
+		return err
+	}
+	var frame *render.Frame
+	writer := &terminal.DiffWriter{}
+	last := time.Now()
+	lastDraw := time.Time{}
+	accumulator := 0.0
+	lastBytes := 0
+	message := "INITIALIZED"
+	dirty := true
+	escapeState := 0
+	var lastDisplayFPS float64
+	draw := func(now time.Time) {
+		vw, vh := cockpit.ViewSize(w, h)
+		if vw > 0 && vh > 0 {
+			if frame == nil {
+				frame = render.NewFrame(vw, vh)
+			} else {
+				frame.Resize(vw, vh)
+			}
+			renderer.Render(frame, world.Snapshot())
+		}
+		s := cockpit.Render(w, h, world.Snapshot(), frame, view, color, lastDisplayFPS, lastBytes, message)
+		n, err := writer.Flush(os.Stdout, s, color)
+		if err == nil {
+			lastBytes = n
+		}
+		if !lastDraw.IsZero() {
+			elapsed := now.Sub(lastDraw).Seconds()
+			if elapsed > 0 {
+				lastDisplayFPS = 1 / elapsed
+			}
+		}
+		lastDraw = now
+		dirty = false
+	}
+	draw(time.Now())
+	handle := func(b byte) bool {
+		if escapeState == 1 {
+			escapeState = 0
+			if b == '[' {
+				escapeState = 2
+			}
+			return false
+		}
+		if escapeState == 2 {
+			escapeState = 0
+			switch b {
+			case 'A':
+				b = 'w'
+			case 'B':
+				b = 's'
+			case 'C':
+				b = 'd'
+			case 'D':
+				b = 'a'
+			default:
+				return false
+			}
+		}
+		if b == 27 {
+			escapeState = 1
+			return false
+		}
+		switch b {
+		case 'q', 'Q', 3, 4:
+			return true
+		case 'a', 'A':
+			world.Turn(-7)
+			message = "YAW PORT"
+		case 'd', 'D':
+			world.Turn(7)
+			message = "YAW STARBOARD"
+		case 'w', 'W':
+			world.ChangeThrottle(.1)
+			message = "THROTTLE INCREASED"
+		case 's', 'S':
+			world.ChangeThrottle(-.1)
+			message = "THROTTLE DECREASED"
+		case 'x', 'X':
+			world.CutThrottle()
+			message = "THROTTLE CUT"
+		case 'm', 'M':
+			view = view.Next()
+			message = "VIEW ENCODER CHANGED"
+			writer.Invalidate()
+		case 'c', 'C':
+			if color == terminal.TrueColor {
+				color = terminal.Indexed256
+			} else {
+				color = terminal.TrueColor
+			}
+			message = "COLOR MODE CHANGED"
+			writer.Invalidate()
+		case 'p', 'P':
+			world.Paused = !world.Paused
+			if world.Paused {
+				message = "SIMULATION PAUSED"
+			} else {
+				message = "SIMULATION RESUMED"
+			}
+		case 'r', 'R':
+			*world = *sim.NewWorld()
+			message = "SCENARIO RESET"
+			writer.Invalidate()
+		default:
+			return false
+		}
+		dirty = true
+		return false
+	}
+	for {
+		select {
+		case <-sigs:
+			return nil
+		case b, ok := <-input:
+			if !ok {
+				return nil
+			}
+			if handle(b) {
+				return nil
+			}
+		case <-resizeTick.C:
+			width, height, err := terminal.Size()
+			if err == nil && (width != w || height != h) {
+				w, h = width, height
+				writer.Invalidate()
+				dirty = true
+				lastBytes = 0
+			}
+		case now := <-baseTick.C:
+			elapsed := now.Sub(last).Seconds()
+			last = now
+			if elapsed < 0 {
+				elapsed = 0
+			}
+			if elapsed > .25 {
+				elapsed = .25
+			}
+			accumulator += elapsed
+			steps := 0
+			for accumulator >= 1.0/40 && steps < 10 {
+				world.Step(1.0 / 40)
+				accumulator -= 1.0 / 40
+				steps++
+			}
+			if steps >= 10 {
+				accumulator = 0
+			}
+			target := float64(fps)
+			current := world.Snapshot()
+			if current.Ship.Throttle == 0 && current.Ship.Velocity.Len() < .08 {
+				target = math.Min(target, 4)
+			}
+			if current.Paused {
+				target = 1
+			}
+			if dirty || now.Sub(lastDraw).Seconds() >= 1/target {
+				draw(now)
+			}
+		}
+	}
+}
