@@ -123,7 +123,7 @@ Role-specific consoles and minigames; deeper combat and boarding; spatial/event-
 
 ## Immediate backlog (ranked)
 
-1. **P0:** All-direction starfield bug, visibility tests, and visual inspection in PuTTY.
+1. **P0:** [Issue #1 — all-direction starfield bug](https://github.com/ANVF-Postal/StarKing/issues/1), visibility tests, and visual inspection in PuTTY.
 2. **P0:** Confirm renderer/terminal handling for resize and near-camera objects; no crash or broken terminal.
 3. **P1:** Command/event boundary and one reusable TUI control.
 4. **P1:** Two-port, buy–navigate–dock–sell vertical slice.
