@@ -1,10 +1,14 @@
 # Star King — Design Documents
 
-> Status: pre-implementation design baseline (2026-12-03). This is a living record, not a claim that every proposed feature is finalized.
+> Status: living design record, first prototype released 2026-12-04. See the [active roadmap](roadmap.md) for what is next.
 
 **Star King** is an immersive fantasy spaceship simulator and trading game. The player experiences a persistent ship from within: through physical **Windows** onto the universe and interactive **Interfaces** that operate its systems. The first client is a retro-styled Go terminal application over Debian/SSH/PuTTY; the architecture should preserve a path to multiple monitors, independent crew stations, networked computers, and possibly a Godot presentation.
 
 ## Document map
+
+- **[Active development roadmap](roadmap.md)** — prioritized playable releases, exit criteria, known starfield issue, next task.
+- **[Development workflow](development-workflow.md)** — GitHub branches/PRs, CI, agentic coding, manual Debian/PuTTY deployment, security boundaries.
+- **[Coding-agent instructions](../AGENTS.md)** — repository conventions for scoped changes and verification.
 
 - [Run the Cockpit Laboratory](running.md) — Debian/PuTTY requirements, controls, flags, and known limitations.
 - [Game design](game-design.md) — identity, player experience, commerce, objectives, danger, and progression.
@@ -13,7 +17,7 @@
 - [World and simulation](world-and-simulation.md) — coordinate systems, generation, clocks, orbital positions, and hazards.
 - [Ship and crew](ship-and-crew.md) — fixed geometry, upgradeable systems, stations, and interactions.
 - [Audio and events](audio-and-events.md) — meaningful ship noises, ambient sounds, spatial sources, and sound-event integration.
-- [Milestones and open questions](milestones.md) — first experiments, acceptance criteria, deferred features, and unresolved decisions.
+- [Earlier milestone checklist and open questions](milestones.md) — first-prototype design notes and unresolved decisions (see active roadmap for ordering).
 
 ## Decision vocabulary
 
