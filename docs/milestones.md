@@ -1,4 +1,6 @@
-# Roadmap, Prototype, and Open Decisions
+# Earlier Milestone Checklist and Open Decisions
+
+> **Historical planning checklist:** The first Cockpit Laboratory has been implemented and user-tested. Several criteria still need verification on the actual terminal. For the current sequence of work and acceptance criteria, see **[the active roadmap](roadmap.md)**. For the proposed GitHub/Codex workflow, see [development-workflow.md](development-workflow.md).
 
 ## Milestone 0 — Cockpit Laboratory
 
@@ -75,4 +77,4 @@ More crew station controls and role-driven puzzles; combat depth; scripted/proce
 
 ## Immediate next work
 
-After reviewing these docs, **begin coding the Cockpit Laboratory**. Do not modify the root README.md without explicit approval.
+**Next:** close the all-direction starfield bug in `internal/render/render.go`; then stabilize TUI controls and build the first complete trading voyage. Follow [roadmap.md](roadmap.md) for the current ordered backlog. Do not modify the root README.md without explicit approval.
