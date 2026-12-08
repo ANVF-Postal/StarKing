@@ -40,3 +40,31 @@ func BenchmarkAsteroidRenderer(b *testing.B) {
   })
  }
 }
+
+
+// A nearby asteroid must grow according to its physical perspective,
+// not suddenly balloon because all voxels use a shared near-depth square.
+func TestVoxelSilhouetteDoesNotInflateWithProximity(t *testing.T) {
+ rock:=makeVoxelRock(73)
+ for _,z:=range []float64{190,150,115,90} {
+  frame:=NewFrame(240,160)
+  for i:=range frame.Depth {frame.Depth[i]=1e8}
+  drawVoxelRock(frame,rock,v3{x:0,y:0,z:z},0,24,130,1,RGB{143,132,117})
+  minX,maxX:=frame.W,-1
+  covered:=0
+  for i,d:=range frame.Depth {
+   if d>=1e8 {continue}
+   covered++
+   x:=i%frame.W
+   if x<minX {minX=x}
+   if x>maxX {maxX=x}
+  }
+  if covered<20 {t.Fatalf("depth %.0f: voxel surface disappeared",z)}
+  // This bound is intentionally loose enough for irregular shapes and
+  // perspective, but excludes the previous global-square inflation.
+  maxDiameter:=int(2*24*130/(z-24)*1.30)+4
+  if maxX-minX+1>maxDiameter {
+   t.Fatalf("depth %.0f: silhouette inflated to %d pixels (limit %d)",z,maxX-minX+1,maxDiameter)
+  }
+ }
+}
