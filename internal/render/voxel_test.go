@@ -24,3 +24,19 @@ func TestVoxelAndPolygonRenderingBothProduceVisibleAsteroids(t *testing.T) {
   if count<60 {t.Fatalf("voxel=%v only %d covered pixels",voxel,count)}
  }
 }
+
+
+func BenchmarkAsteroidRenderer(b *testing.B) {
+ w:=sim.NewWorld()
+ r:=NewRenderer(w.Asteroids)
+ frame:=NewFrame(152,56) // approximately 80x24 half-block cockpit
+ snapshot:=w.Snapshot()
+ for _,tc:=range []struct{name string;voxels bool}{{"voxels",true},{"polygons",false}} {
+  b.Run(tc.name,func(b *testing.B){
+   r.VoxelMode=tc.voxels
+   b.ReportAllocs()
+   b.ResetTimer()
+   for i:=0;i<b.N;i++ {r.Render(frame,snapshot)}
+  })
+ }
+}
