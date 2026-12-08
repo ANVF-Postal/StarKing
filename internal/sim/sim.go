@@ -14,6 +14,7 @@ type Ship struct {
 	Position Vec2
 	Velocity Vec2
 	Heading  float64 // radians, 0 points toward positive world Y
+ YawRate float64 // smoothed angular velocity, radians per second
 	Throttle float64 // 0..1
 }
 
@@ -133,6 +134,7 @@ func clamp(v, lo, hi float64) float64 { return math.Max(lo, math.Min(hi, v)) }
 // Turn and ChangeThrottle are validated ship commands, not presentation effects.
 func (w *World) Turn(degrees float64) {
 	w.Ship.Heading = math.Remainder(w.Ship.Heading+degrees*math.Pi/180, 2*math.Pi)
+ w.Ship.YawRate=0
 }
 func (w *World) ChangeThrottle(delta float64) { w.Ship.Throttle = clamp(w.Ship.Throttle+delta, 0, 1) }
 func (w *World) CycleTarget() {
