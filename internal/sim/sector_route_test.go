@@ -59,3 +59,29 @@ func TestArbitraryWaypointRouteWithoutDestination(t *testing.T) {
  route:=BuildSectorRoute(start,[]Vec2{{X:-180,Y:230},goal},-1,w.Destinations)
  if len(route)<2||route[0]!=start||route[len(route)-1]!=goal {t.Fatal("cannot create an arbitrary route with no target")}
 }
+
+func TestManualFlightRespectsPlanetaryStandOff(t *testing.T) {
+ w:=NewWorld()
+ planet:=w.Destinations[2]
+ w.Ship.Position=Vec2{X:planet.Position.X,Y:planet.Position.Y-planet.AvoidRadius-2}
+ w.Ship.Heading=0 // towards the planet
+ w.ChangeThrottle(1)
+ for i:=0;i<1000;i++ {
+  w.Step(.025)
+  if w.Ship.Position.Sub(planet.Position).Len()<planet.AvoidRadius-1e-6 {
+   t.Fatalf("manual flight entered planetary no-fly perimeter at tick %d",i)
+  }
+ }
+ // After an intentional approach, a ship is permitted within the traffic
+ // exclusion ring but still cannot fly through the planet.
+ w.Flight=FlightPlan{Arrived:true}
+ w.Ship.Position=Vec2{X:planet.Position.X,Y:planet.Position.Y-planet.LandingRadius}
+ w.Ship.Velocity=Vec2{}
+ w.ChangeThrottle(1)
+ for i:=0;i<1000;i++ {
+  w.Step(.025)
+  if w.Ship.Position.Sub(planet.Position).Len()<planet.LandingRadius-1e-6 {
+   t.Fatalf("manual flight crossed planetary landing shell at tick %d",i)
+  }
+ }
+}
