@@ -167,14 +167,18 @@ func (w *World) Step(dt float64) {
 		return
 	}
 	w.Time += dt
- w.autopilot(dt)
-	density := w.Cloud.DensityAt(w.Ship.Position)
-	direction := Vec2{math.Sin(w.Ship.Heading), math.Cos(w.Ship.Heading)}
-	// Deliberately game-like cloud drag, not realistic interstellar physics.
-	acceleration := direction.Scale(7.5 * w.Ship.Throttle)
-	drag := w.Ship.Velocity.Scale(.012 + density*.19)
-	w.Ship.Velocity = w.Ship.Velocity.Add(acceleration.Sub(drag).Scale(dt))
-	w.Ship.Position = w.Ship.Position.Add(w.Ship.Velocity.Scale(dt))
+ wasOnRails:=w.Flight.Active
+ if wasOnRails {
+  w.autopilot(dt)
+ } else {
+  density := w.Cloud.DensityAt(w.Ship.Position)
+  direction := Vec2{math.Sin(w.Ship.Heading), math.Cos(w.Ship.Heading)}
+  // Free flight keeps the existing game-like thrust, inertia and cloud drag.
+  acceleration := direction.Scale(7.5 * w.Ship.Throttle)
+  drag := w.Ship.Velocity.Scale(.012 + density*.19)
+  w.Ship.Velocity = w.Ship.Velocity.Add(acceleration.Sub(drag).Scale(dt))
+  w.Ship.Position = w.Ship.Position.Add(w.Ship.Velocity.Scale(dt))
+ }
 	for i := range w.Asteroids {
 		w.Asteroids[i].Rotation += w.Asteroids[i].Spin * dt
 	}
@@ -220,7 +224,7 @@ func (w *World) Snapshot() Snapshot {
 	density := w.Cloud.DensityAt(w.Ship.Position)
 	return Snapshot{
 		Ship: w.Ship, Cloud: w.Cloud, Destinations: append([]Destination(nil), w.Destinations...), Navigation:w.Navigation(), Hazards:hazards, Asteroids: append([]Asteroid(nil), w.Asteroids...),
-		Time: w.Time, Paused: w.Paused, Flight:FlightPlan{Points:append([]Vec2(nil),w.Flight.Points...),Next:w.Flight.Next,Active:w.Flight.Active,Arrived:w.Flight.Arrived}, CloudDensity: density,
+		Time: w.Time, Paused: w.Paused, Flight:FlightPlan{Points:append([]Vec2(nil),w.Flight.Points...),Next:w.Flight.Next,Active:w.Flight.Active,Arrived:w.Flight.Arrived,Distance:w.Flight.Distance,Speed:w.Flight.Speed}, CloudDensity: density,
 		SensorQuality: clamp(1-.8*density, .18, 1),
 	}
 }
