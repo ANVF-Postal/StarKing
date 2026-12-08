@@ -85,3 +85,28 @@ func TestManualFlightRespectsPlanetaryStandOff(t *testing.T) {
   }
  }
 }
+
+func TestStandardPlanetRulesApplyToEveryPlanet(t *testing.T) {
+ w:=NewWorld()
+ w.Destinations=append(w.Destinations,Destination{
+  Name:"SECOND PLANET",Kind:DestinationPlanet,
+  Position:Vec2{X:4000,Y:8000},Radius:50,
+ })
+ w.standardizePlanetRadii()
+ planets:=0
+ for _,d:=range w.Destinations {
+  if d.Kind==DestinationPlanet {
+   planets++
+   if d.Radius<200||d.LandingRadius<=d.Radius||d.AvoidRadius<=d.LandingRadius||d.SafeRadius<d.AvoidRadius {
+    t.Fatalf("planet %s is missing standard standoff: %+v",d.Name,d)
+   }
+  } else if d.AvoidRadius!=0||d.LandingRadius!=0 {
+   t.Fatalf("station %s should not acquire a planetary exclusion ring",d.Name)
+  }
+ }
+ if planets!=2 {t.Fatalf("expected two classified planets, got %d",planets)}
+ route:=BuildSectorRoute(Vec2{X:4000,Y:6800},[]Vec2{{X:4000,Y:9200}},-1,w.Destinations)
+ if !RouteClearsPlanet(route,w.Destinations[len(w.Destinations)-1]) {
+  t.Fatal("second planet must also repel freeform routes")
+ }
+}
