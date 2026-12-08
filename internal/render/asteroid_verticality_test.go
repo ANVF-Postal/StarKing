@@ -108,3 +108,39 @@ func TestOpeningViewContainsLargeAsteroidsAboveAndBelow(t *testing.T) {
   t.Fatalf("opening cockpit must show substantive asteroid meshes above AND below horizon, got upper=%d lower=%d",upper,lower)
  }
 }
+
+
+// A pilot following the 2D sheet into a *generated* belt should encounter
+// large rocks on both sides of the horizon, not just distant glints.
+func TestEachFieldApproachHasLargeVisibleRocksAtBothElevations(t *testing.T) {
+ w:=sim.NewWorld()
+ for _,h:=range w.Hazards {
+  if h.Kind==sim.HazardGas {continue}
+  ship:=sim.Ship{Position:sim.Vec2{X:h.Center.X,Y:h.Center.Y-h.Radius*.68}}
+  for side:=0;side<2;side++ {
+   sign:=1.0
+   if side==1 {sign=-1}
+   target:=sim.Vec2{X:h.Center.X+sign*h.Radius*.14,Y:h.Center.Y-h.Radius*.16}
+   var candidate *sim.Asteroid
+   for i:=range w.Asteroids {
+    a:=&w.Asteroids[i]
+    if a.Position==target&&a.Radius>=40&&a.Altitude*sign>40 {candidate=a;break}
+   }
+   if candidate==nil {t.Fatalf("missing elevated full-size approach rock for %s side %d",h.Name,side)}
+   f:=NewFrame(180,100)
+   NewRenderer([]sim.Asteroid{*candidate}).Render(f,sim.Snapshot{
+    Ship:ship,Asteroids:[]sim.Asteroid{*candidate},
+   })
+   covered:=0
+   for y:=0;y<f.H;y++ {
+    for x:=0;x<f.W;x++ {
+     if f.Depth[y*f.W+x]>=1e8 {continue}
+     if sign>0&&y<50||sign<0&&y>=50 {covered++}
+    }
+   }
+   if covered<100 {
+    t.Fatalf("%s elevated rock looks like a speck: side=%d pixels=%d radius=%.1f elevation=%.1f",h.Name,side,covered,candidate.Radius,candidate.Altitude)
+   }
+  }
+ }
+}
