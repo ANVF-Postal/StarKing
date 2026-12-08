@@ -37,3 +37,11 @@ The existing N target-cycle overlay is a temporary debug aid, **not** the final 
 ## Testing
 
 From the repository on Debian: `git fetch`, `git switch feature/sector-foundation`, `go test ./...`, `go run ./cmd/starking`. Press N to cycle destinations, M to compare braille/half-block/ASCII, C to compare RGB/256-color. Starting position is inside Meridian's protected zone. Expect distant targets to be hard to reach manually until autopilot is built.
+
+## Bridge interface prototype
+
+The game now starts in the **Captain** seat: a clean forward observation window with compact system summaries. The **Navigation** seat has a dark digital sector chart with known destinations, protected perimeters and hazard-region outlines.
+
+In PuTTY, click the top CAPTAIN / NAVIGATION tabs, or the Captain's NAVIGATION summary, to change seats. TAB also switches seats. At Navigation, left-click a destination marker to inspect it, drag empty chart space to pan, and scroll the wheel to zoom around the pointer. Q quits. Terminal SGR 1006 mouse reporting is enabled while running and disabled on exit. Keyboard controls remain available for the cockpit laboratory's existing simulation, but route plotting and autopilot are not yet implemented.
+
+This is an instrument UI prototype, not a fully playable navigation system. It intentionally does not include fuel estimates, waypoint editing or autopilot yet. Some terminals may reserve Shift+mouse for text selection while mouse reporting is enabled.
