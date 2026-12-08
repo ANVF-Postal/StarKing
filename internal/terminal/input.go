@@ -1,5 +1,7 @@
 package terminal
 
+import "fmt"
+
 // MouseEvent is a terminal-cell mouse interaction decoded from SGR 1006.
 type MouseEvent struct {
  X,Y int
