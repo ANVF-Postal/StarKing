@@ -71,3 +71,27 @@ func TestNavigationReplansActiveCourseAndClearStops(t *testing.T) {
  u.SyncFlight(w)
  if w.Flight.Active||len(w.Flight.Points)!=0||len(u.Route)!=0||len(u.Waypoints)!=0 {t.Fatal("CLEAR must erase the route and stop the autopilot")}
 }
+
+func TestFreeWaypointsAndExplicitDestinationBrackets(t *testing.T) {
+ w:=sim.NewWorld()
+ u:=New()
+ u.Seat=Navigation
+ u.PathMode=true
+ u.Center=w.Destinations[2].Position
+ width,height:=100,70
+ // Right-clicking near the planet is a point, not an accidental target.
+ if !u.Mouse(terminal.MouseEvent{X:54,Y:28,Button:2,Press:true},width,height,w.Snapshot()) {
+  t.Fatal("arbitrary waypoint was not accepted")
+ }
+ if u.Selected!=-1||len(u.Waypoints)!=1||len(u.Route)<2 {
+  t.Fatalf("point unexpectedly targeted a planet: target %d, waypoints %d",u.Selected,len(u.Waypoints))
+ }
+ x,y:=u.screenPoint(w.Destinations[2].Position,width,height)
+ if !u.Click(x,y,width,height,w.Snapshot())||u.Selected!=2 {
+  t.Fatal("explicit single-click planet selection failed")
+ }
+ screen:=u.Render(width,height,w.Snapshot(),nil,0)
+ if screen.Cells[y*width+x-1].Ch!='['||screen.Cells[y*width+x+1].Ch!=']' {
+  t.Fatal("selected destination is not bracketed on chart")
+ }
+}
