@@ -59,6 +59,7 @@ func drawVoxelRock(f *Frame,rock voxelRock,center v3,rotation,radius,focal,tint 
  // All visible faces are projected in world space; no sprite inflation.
  n:=voxelSize
  scale:=2/float64(n)
+ light:=v3{-0.5,.75,-.9}.norm()
  directions:=[6][3]int{{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}}
  for _,p:=range rock.surfaces {
   x,y,z:=p[0],p[1],p[2]
@@ -89,7 +90,7 @@ func drawVoxelRock(f *Frame,rock voxelRock,center v3,rotation,radius,focal,tint 
    midpoint:=v3{(corners[0].x+corners[2].x)/2,(corners[0].y+corners[2].y)/2,(corners[0].z+corners[2].z)/2}
    // Back-face culling prevents the opposite wall from showing through.
    if normal.dot(midpoint)>=0 {continue}
-   shade:=clamp((.42+.5*math.Max(0,normal.dot(v3{-0.5,.75,-.9}.norm())))*tint,.24,1)
+   shade:=clamp((.42+.5*math.Max(0,normal.dot(light)))*tint,.24,1)
    shade*=.93+.07*math.Sin(float64(x*7+y*13+z*11))
    color:=RGB{uint8(clamp(float64(albedo.R)*shade,0,255)),uint8(clamp(float64(albedo.G)*shade,0,255)),uint8(clamp(float64(albedo.B)*shade,0,255))}
    rasterTriangle(f,corners[0],corners[1],corners[2],focal,color)
