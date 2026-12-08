@@ -61,3 +61,11 @@ The first large planet, **Verdant**, is now rendered as a depth-tested sphere ra
 Asteroid belts now scatter rocks above and below the 2D navigation plane using deterministic visual altitudes. The ship still navigates in 2D: the third dimension is atmospheric depth in the forward observation view, not a fully navigable flight axis yet.
 
 Navigation shows the planet's exclusion ring and writes **[TARGET NAME]** around a deliberately selected target; unnamed/freeform waypoints can be placed even with no destination selected. The same world-space route is used for both map drawing and rail autopilot. Sampled routes that intersect a non-target planetary exclusion zone are bowed around the planet, with safety margin beyond its displayed radius. Normal right/double-click still adds waypoints; clicking a destination is the explicit targeting action.
+
+## Navigation course readability and editing
+
+The Navigation map now uses **slate grey for the already-traveled portion of the active or completed course**, leaving the remaining course violet. The progress split comes from the real autopilot's distance along the physical spline, not an estimate from the ship icon. A route revision in flight preserves the grey historical segment and begins a new active segment from the ship's current position.
+
+In PATH mode, right-click or double-left-click to place control points in **spatial order along the current plotted route**, instead of blindly appending to the end. Clicking on a line between existing handles inserts a handle there; clicking before the first handle makes the new point #1. Existing left-drag panning, point dragging, removal, UNDO and CLEAR controls remain in place.
+
+Destinations now distinguish stations from planets. **All objects classified as planets** receive standard minimum physical size, landing standoff, no-fly radius and protected radius, including future additional planets; stations are not inflated into planets. More ambitious planet scale and visible asteroid-field thickness will be refined later.
