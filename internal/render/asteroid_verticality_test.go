@@ -90,3 +90,20 @@ func TestWorldCoordinatesSupportThreeDimensionalDebris(t *testing.T) {
  }
  if w.Ship.WorldPosition().Z!=0 {t.Fatal("ship is expected on navigation sheet")}
 }
+
+
+func TestOpeningViewContainsLargeAsteroidsAboveAndBelow(t *testing.T) {
+ w:=sim.NewWorld()
+ f:=NewFrame(180,100)
+ NewRenderer(w.Asteroids).Render(f,w.Snapshot())
+ upper,lower:=0,0
+ for y:=0;y<f.H;y++ {
+  for x:=0;x<f.W;x++ {
+   if f.Depth[y*f.W+x]>=1e8 {continue}
+   if y<f.H/2 {upper++}else{lower++}
+  }
+ }
+ if upper<60||lower<60 {
+  t.Fatalf("opening cockpit must show substantive asteroid meshes above AND below horizon, got upper=%d lower=%d",upper,lower)
+ }
+}
