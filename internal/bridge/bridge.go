@@ -120,8 +120,8 @@ func (u *UI) Render(w,h int,snap sim.Snapshot,frame *render.Frame,mode cockpit.V
   info=fmt.Sprintf("%s  /  RANGE %.0f  /  SAFE RADIUS %.0f",d.Name,d.Position.Sub(snap.Ship.Position).Len(),d.SafeRadius)
  }
  text(s,2,h-6,info,ink)
- mode:="[ VIEW ]    [ PATH ]"
- text(s,2,h-5,mode,ink)
+ modeTabs:="[ VIEW ]    [ PATH ]"
+ text(s,2,h-5,modeTabs,ink)
  if u.PathMode {
   text(s,24,h-5,"[ UNDO ]    [ CLEAR ]    [ FINALIZE ]",amber)
   text(s,2,h-4,"PATH: CLICK DESTINATION, CLICK EMPTY MAP TO ADD POINTS; DRAG POINTS TO MOVE",violet)
