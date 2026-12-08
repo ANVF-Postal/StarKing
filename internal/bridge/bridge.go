@@ -27,11 +27,11 @@ type UI struct {
 }
 func New() *UI {return &UI{Zoom:.065,Center:sim.Vec2{X:400,Y:1700},Selected:-1,DragPoint:-1}}
 var bg=terminal.DefaultBG
-var ink=render.RGB{188,185,174}
-var mint=render.RGB{119,212,105}
-var dim=render.RGB{113,105,135}
-var amber=render.RGB{246,182,79}
-var violet=render.RGB{189,119,243}
+var ink=render.RGB{R:188,G:185,B:174}
+var mint=render.RGB{R:119,G:212,B:105}
+var dim=render.RGB{R:113,G:105,B:135}
+var amber=render.RGB{R:246,G:182,B:79}
+var violet=render.RGB{R:189,G:119,B:243}
 func text(s *terminal.Screen,x,y int,v string,c render.RGB){s.Text(x,y,v,c,bg)}
 func (u *UI) chartRect(w,h int)(int,int,int,int){return 2,4,w-4,h-11}
 func (u *UI) screenPoint(p sim.Vec2,w,h int)(int,int) {
@@ -75,8 +75,8 @@ func (u *UI) Render(w,h int,snap sim.Snapshot,frame *render.Frame,mode cockpit.V
   hx,hy:=u.screenPoint(haz.Center,w,h)
   radius:=int(haz.Radius*u.Zoom)
   color:=amber
-  if haz.Kind==sim.HazardGas {color=render.RGB{174,125,216}}
-  if haz.Kind==sim.HazardDebris {color=render.RGB{142,147,153}}
+  if haz.Kind==sim.HazardGas {color=render.RGB{R:174,G:125,B:216}}
+  if haz.Kind==sim.HazardDebris {color=render.RGB{R:142,G:147,B:153}}
   if radius>0&&radius<3000 {
    for step:=0;step<80;step++ {
     a:=2*math.Pi*float64(step)/80
@@ -87,7 +87,7 @@ func (u *UI) Render(w,h int,snap sim.Snapshot,frame *render.Frame,mode cockpit.V
  }
  for i,d:=range snap.Destinations {
   dx,dy:=u.screenPoint(d.Position,w,h)
-  color:=render.RGB{d.Color[0],d.Color[1],d.Color[2]}
+  color:=render.RGB{R:d.Color[0],G:d.Color[1],B:d.Color[2]}
   sr:=int(d.SafeRadius*u.Zoom)
   if sr>0&&sr<3000 {for a:=0;a<64;a++ {theta:=float64(a)*math.Pi/32;plot(dx+int(float64(sr)*math.Cos(theta)),dy+int(float64(sr)*.5*math.Sin(theta)),'·',dim)}}
   marker:='◆'
