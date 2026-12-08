@@ -22,8 +22,8 @@ type Screen struct {
 
 func NewScreen(w, h int) *Screen { return &Screen{W: w, H: h, Cells: make([]Cell, w*h)} }
 
-var DefaultFG = render.RGB{R: 174, G: 222, B: 203}
-var DefaultBG = render.RGB{R: 5, G: 12, B: 23}
+var DefaultFG = render.RGB{R: 188, G: 185, B: 174}
+var DefaultBG = render.RGB{R: 21, G: 21, B: 21}
 
 func (s *Screen) Clear(bg render.RGB) {
 	for i := range s.Cells {
