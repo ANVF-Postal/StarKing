@@ -1,22 +1,50 @@
-name: Go Cockpit Laboratory
+name: Star King CI
+
 on:
   push:
+    branches:
+      - main
+      - feature/**
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  test:
+  verify:
+    name: Go tests, vet, build and rendering
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Go
+        uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-          cache: false
-      - name: Test
-        run: go test ./...
-      - name: Vet
+          cache: true
+      - name: Verify formatting
+        run: |
+          files="$(gofmt -l $(git ls-files '*.go'))"
+          if [ -n "$files" ]; then
+            echo "Go files need gofmt:"
+            echo "$files"
+            exit 1
+          fi
+      - name: Unit tests (race detector)
+        run: go test -race -count=1 ./...
+      - name: Static analysis
         run: go vet ./...
-      - name: Build
+      - name: Build game
         run: go build -o starking ./cmd/starking
-      - name: Noninteractive render smoke test
-        run: ./starking --snapshot > /dev/null
+      - name: Smoke test noninteractive renderer
+        run: |
+          ./starking --snapshot > snapshot.txt
+          test -s snapshot.txt
+          ./starking --snapshot --mode=braille --color=256 > snapshot-256.txt
+          test -s snapshot-256.txt
