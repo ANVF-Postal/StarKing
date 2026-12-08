@@ -8,7 +8,7 @@ import (
 // voxelRock is generated once per seed. The dense 24^3 occupancy grid is
 // compact, deterministic and intentionally independent of world physics.
 const voxelSize=24
-type voxelRock struct { solid []bool; surfaces [][3]int }
+type voxelRock struct { solid []bool; surfaces [][3]int; lighting []float64 }
 
 func makeVoxelRock(seed uint32) voxelRock {
  n:=voxelSize
@@ -32,52 +32,79 @@ func makeVoxelRock(seed uint32) voxelRock {
    !v.solid[idx-1]||!v.solid[idx+1]||!v.solid[idx-n]||!v.solid[idx+n]||
    !v.solid[idx-n*n]||!v.solid[idx+n*n] {
     v.surfaces=append(v.surfaces,[3]int{x,y,z})
+    // Precompute a cheap local cavity shadow once, not every frame.
+    occupied:=0
+    for dz:=-1;dz<=1;dz++ {for dy:=-1;dy<=1;dy++ {for dx:=-1;dx<=1;dx++ {
+     xx,yy,zz:=x+dx,y+dy,z+dz
+     if xx>=0&&xx<n&&yy>=0&&yy<n&&zz>=0&&zz<n&&v.solid[(zz*n+yy)*n+xx] {occupied++}
+    }}}
+    // An exposed point surrounded by rock is darker than a protruding tip.
+    v.lighting=append(v.lighting,1-.42*float64(occupied)/27)
   }
  }}}
  return v
 }
 
-// drawVoxelRock renders exposed cubic voxels as projected, depth-tested
-// surface points. At small projected sizes it automatically groups samples,
-// avoiding invisible subpixel geometry. Large rocks keep a distinctly
-// stair-stepped, material-colored silhouette.
+// drawVoxelRock retains the original cheap point-sprite asteroid style.
+// Each voxel now uses its OWN projected depth for its footprint, avoiding
+// the previous global (center.z-radius) square-size inflation. Fractional
+// coverage makes pixel-size transitions gradual rather than abrupt.
 func drawVoxelRock(f *Frame,rock voxelRock,center v3,rotation,radius,focal,tint float64,albedo RGB) {
  if center.z<=1 {return}
  apparent:=radius*focal/center.z
  if apparent<1.6 {return}
- stride:=1
- if apparent<9 {stride=3} else if apparent<18 {stride=2}
  sn,cs:=math.Sin(rotation),math.Cos(rotation)
  sy,cy:=math.Sin(rotation*.37),math.Cos(rotation*.37)
- // Draw coarse samples first, then finer samples through the depth buffer.
- // Projected cubes are solid squares, not disconnected dots.
- cubePixels:=int(math.Ceil((2*radius/voxelSize)*focal/math.Max(center.z-radius,1)))
- if cubePixels<1 {cubePixels=1}
- if cubePixels>18 {cubePixels=18}
- half:=cubePixels/2
- for i:=0;i<len(rock.surfaces);i+=stride {
-  p:=rock.surfaces[i]
-  x:=(float64(p[0])+.5-voxelSize/2)*2/voxelSize
-  y:=(float64(p[1])+.5-voxelSize/2)*2/voxelSize
-  z:=(float64(p[2])+.5-voxelSize/2)*2/voxelSize
+ // Fixed world-space illumination, rotated into the asteroid's local axes.
+ // Light from upper-left and toward the camera. No per-face triangles.
+ lx,lz:=-.45*cs+(-.8)*(-sn),-.45*sn+(-.8)*cs
+ ly:=.65*cy+lz*sy
+ lz=-.65*sy+lz*cy
+ lightLength:=math.Sqrt(lx*lx+ly*ly+lz*lz)
+ lx/=lightLength;ly/=lightLength;lz/=lightLength
+ n:=voxelSize
+ voxelWidth:=2*radius/float64(n)
+ for i,p:=range rock.surfaces {
+  x:=(float64(p[0])+.5-float64(n)/2)*2/float64(n)
+  y:=(float64(p[1])+.5-float64(n)/2)*2/float64(n)
+  z:=(float64(p[2])+.5-float64(n)/2)*2/float64(n)
   rx,rz:=x*cs+z*sn,-x*sn+z*cs
   ry:=y*cy-rz*sy
   rz=y*sy+rz*cy
   px,py,pz:=center.x+rx*radius,center.y+ry*radius,center.z+rz*radius
   if pz<=1.5 {continue}
-  sx:=int(float64(f.W)/2+px*focal/pz)
-  screenY:=int(float64(f.H)/2-py*focal/pz)
-  if sx+half<0||sx-half>=f.W||screenY+half<0||screenY-half>=f.H {continue}
-  // A small fixed palette of face-level tones reads well in ANSI.
-  shade:=.52+.24*(float64(p[1])/voxelSize)+.12*math.Sin(float64(p[0]*7+p[2]*11))
-  shade=clamp(shade*tint,.24,1)
+  sx:=float64(f.W)/2+px*focal/pz
+  screenY:=float64(f.H)/2-py*focal/pz
+  // Use the voxel's actual perspective, never the asteroid's nearest
+  // bounding-sphere depth. Limit splat size for cheap near-field rendering.
+  width:=clamp(voxelWidth*focal/pz, .7, 12)
+  half:=width*.5
+  minX:=int(math.Floor(sx-half))
+  maxX:=int(math.Ceil(sx+half))
+  minY:=int(math.Floor(screenY-half))
+  maxY:=int(math.Ceil(screenY+half))
+  if maxX<0||minX>=f.W||maxY<0||minY>=f.H {continue}
+  // Radial surface normals create directional shading without cube faces.
+  // Cavity occlusion is precomputed per voxel, preserving dark crevices.
+  length:=math.Sqrt(x*x+y*y+z*z)
+  diffuse:=.0
+  if length>1e-8 {diffuse=math.Max(0,(x*lx+y*ly+z*lz)/length)}
+  shade:=clamp((.20+.73*diffuse)*rock.lighting[i]*tint,.12,1)
   color:=RGB{uint8(clamp(float64(albedo.R)*shade,0,255)),uint8(clamp(float64(albedo.G)*shade,0,255)),uint8(clamp(float64(albedo.B)*shade,0,255))}
-  for yy:=screenY-half;yy<=screenY+half;yy++ {
+  for yy:=minY;yy<=maxY;yy++ {
    if yy<0||yy>=f.H {continue}
-   for xx:=sx-half;xx<=sx+half;xx++ {
+   overlapY:=math.Max(0,math.Min(float64(yy+1),screenY+half)-math.Max(float64(yy),screenY-half))
+   if overlapY<=0 {continue}
+   for xx:=minX;xx<=maxX;xx++ {
     if xx<0||xx>=f.W {continue}
+    overlapX:=math.Max(0,math.Min(float64(xx+1),sx+half)-math.Max(float64(xx),sx-half))
+    if overlapX<=0 {continue}
     idx:=yy*f.W+xx
-    if pz<f.Depth[idx] {f.Depth[idx]=pz;f.Pixels[idx]=color}
+    if pz<f.Depth[idx] {
+     coverage:=clamp(overlapX*overlapY,0,1)
+     f.Pixels[idx]=blend(f.Pixels[idx],color,coverage)
+     f.Depth[idx]=pz
+    }
    }
   }
  }
