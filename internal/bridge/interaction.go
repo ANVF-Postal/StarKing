@@ -197,12 +197,9 @@ func (u *UI) mouseAt(ev terminal.MouseEvent,w,h int,snap sim.Snapshot,now time.T
    return true
   }
   if u.destinationAt(ev.X,ev.Y,w,h,snap)>=0 {return u.Click(ev.X,ev.Y,w,h,snap)}
-  {
-   u.Waypoints=append(u.Waypoints,u.worldPoint(ev.X,ev.Y,w,h))
-   u.refreshRoute(snap)
-   return true
-  }
-  return false
+  u.Waypoints=append(u.Waypoints,u.worldPoint(ev.X,ev.Y,w,h))
+  u.refreshRoute(snap)
+  return true
  }
  if ev.Button!=0 {return false}
  if u.PathMode&&!u.LastClickAt.IsZero()&&now.Sub(u.LastClickAt)<=doubleClickInterval&&now.Sub(u.LastClickAt)>=0&&math.Abs(float64(ev.X-u.LastClickX))<=2&&math.Abs(float64(ev.Y-u.LastClickY))<=2 {
