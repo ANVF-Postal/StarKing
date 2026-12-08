@@ -25,7 +25,7 @@ func (u *UI) waypointAt(x,y,w,h int) int {
 
 func (u *UI) destinationAt(x,y,w,h int,snap sim.Snapshot) int {
  nearest:=-1
- best:=5.0
+ best:=2.5
  for i,d:=range snap.Destinations {
   px,py:=u.screenPoint(d.Position,w,h)
   distance:=math.Hypot(float64(px-x),float64(py-y))
@@ -196,7 +196,6 @@ func (u *UI) mouseAt(ev terminal.MouseEvent,w,h int,snap sim.Snapshot,now time.T
    u.removeWaypoint(i,snap)
    return true
   }
-  if u.destinationAt(ev.X,ev.Y,w,h,snap)>=0 {return u.Click(ev.X,ev.Y,w,h,snap)}
   u.Waypoints=append(u.Waypoints,u.worldPoint(ev.X,ev.Y,w,h))
   u.refreshRoute(snap)
   return true
