@@ -303,10 +303,12 @@ func (r *Renderer) drawAsteroid(f *Frame, ship sim.Ship, a sim.Asteroid, focal f
 	if !ok {
 		return
 	}
-	dx := a.Position.X - ship.Position.X
-	dz := a.Position.Y - ship.Position.Y
-	sn, cs := math.Sin(ship.Heading), math.Cos(ship.Heading)
-	center := v3{dx*cs - dz*sn, a.Altitude, dx*sn + dz*cs}
+	worldPosition:=a.WorldPosition()
+ shipPosition:=ship.WorldPosition()
+ dx := worldPosition.X - shipPosition.X
+ dz := worldPosition.Y - shipPosition.Y
+ sn, cs := math.Sin(ship.Heading), math.Cos(ship.Heading)
+ center := v3{dx*cs - dz*sn, worldPosition.Z-shipPosition.Z, dx*sn + dz*cs}
  if center.z<=1.5 {return}
  // Pebble-sized distant bodies would otherwise vanish when every triangle
  // projects to less than one pixel. Render a tiny depth-tested glint so a
