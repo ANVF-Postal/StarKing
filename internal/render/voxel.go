@@ -37,69 +37,48 @@ func makeVoxelRock(seed uint32) voxelRock {
  return v
 }
 
-// drawVoxelRock draws actual exposed cube faces. The earlier point-sprite
-// renderer enlarged every square using (center.z-radius), so the entire
-// asteroid visibly inflated as the camera approached it. Projecting each
-// face's four corners eliminates that scale discontinuity and gives cubes
-// real perspective and depth.
+// drawVoxelRock renders exposed cubic voxels as projected, depth-tested
+// surface points. At small projected sizes it automatically groups samples,
+// avoiding invisible subpixel geometry. Large rocks keep a distinctly
+// stair-stepped, material-colored silhouette.
 func drawVoxelRock(f *Frame,rock voxelRock,center v3,rotation,radius,focal,tint float64,albedo RGB) {
  if center.z<=1 {return}
  apparent:=radius*focal/center.z
  if apparent<1.6 {return}
- // Reject entire offscreen bodies before visiting their cube surfaces.
- bound:=radius*focal/math.Max(center.z-radius,1.5)
- screenX:=float64(f.W)/2+center.x*focal/center.z
- screenY:=float64(f.H)/2-center.y*focal/center.z
- if screenX+bound<0||screenX-bound>=float64(f.W)||screenY+bound<0||screenY-bound>=float64(f.H) {return}
+ stride:=1
+ if apparent<9 {stride=3} else if apparent<18 {stride=2}
  sn,cs:=math.Sin(rotation),math.Cos(rotation)
  sy,cy:=math.Sin(rotation*.37),math.Cos(rotation*.37)
- transform:=func(x,y,z float64) v3 {
+ // Draw coarse samples first, then finer samples through the depth buffer.
+ // Projected cubes are solid squares, not disconnected dots.
+ cubePixels:=int(math.Ceil((2*radius/voxelSize)*focal/math.Max(center.z-radius,1)))
+ if cubePixels<1 {cubePixels=1}
+ if cubePixels>18 {cubePixels=18}
+ half:=cubePixels/2
+ for i:=0;i<len(rock.surfaces);i+=stride {
+  p:=rock.surfaces[i]
+  x:=(float64(p[0])+.5-voxelSize/2)*2/voxelSize
+  y:=(float64(p[1])+.5-voxelSize/2)*2/voxelSize
+  z:=(float64(p[2])+.5-voxelSize/2)*2/voxelSize
   rx,rz:=x*cs+z*sn,-x*sn+z*cs
   ry:=y*cy-rz*sy
   rz=y*sy+rz*cy
-  return v3{center.x+rx*radius,center.y+ry*radius,center.z+rz*radius}
- }
- // At subpixel sizes the existing distant glint handles the object.
- // Full geometry is only needed when the rock occupies meaningful pixels.
- // All visible faces are projected in world space; no sprite inflation.
- n:=voxelSize
- scale:=2/float64(n)
- light:=v3{-0.5,.75,-.9}.norm()
- directions:=[6][3]int{{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}}
- for _,p:=range rock.surfaces {
-  x,y,z:=p[0],p[1],p[2]
-  for side,d:=range directions {
-   nx,ny,nz:=x+d[0],y+d[1],z+d[2]
-   if nx>=0&&nx<n&&ny>=0&&ny<n&&nz>=0&&nz<n&&rock.solid[(nz*n+ny)*n+nx] {continue}
-   // Cube face vertices in the asteroid's own coordinate system.
-   loX:=(float64(x)-float64(n)/2)*scale
-   loY:=(float64(y)-float64(n)/2)*scale
-   loZ:=(float64(z)-float64(n)/2)*scale
-   hiX,hiY,hiZ:=loX+scale,loY+scale,loZ+scale
-   var corners [4]v3
-   switch side {
-   case 0: corners=[4]v3{{hiX,loY,loZ},{hiX,hiY,loZ},{hiX,hiY,hiZ},{hiX,loY,hiZ}}
-   case 1: corners=[4]v3{{loX,loY,hiZ},{loX,hiY,hiZ},{loX,hiY,loZ},{loX,loY,loZ}}
-   case 2: corners=[4]v3{{loX,hiY,loZ},{loX,hiY,hiZ},{hiX,hiY,hiZ},{hiX,hiY,loZ}}
-   case 3: corners=[4]v3{{loX,loY,hiZ},{loX,loY,loZ},{hiX,loY,loZ},{hiX,loY,hiZ}}
-   case 4: corners=[4]v3{{hiX,loY,hiZ},{hiX,hiY,hiZ},{loX,hiY,hiZ},{loX,loY,hiZ}}
-   case 5: corners=[4]v3{{loX,loY,loZ},{loX,hiY,loZ},{hiX,hiY,loZ},{hiX,loY,loZ}}
+  px,py,pz:=center.x+rx*radius,center.y+ry*radius,center.z+rz*radius
+  if pz<=1.5 {continue}
+  sx:=int(float64(f.W)/2+px*focal/pz)
+  screenY:=int(float64(f.H)/2-py*focal/pz)
+  if sx+half<0||sx-half>=f.W||screenY+half<0||screenY-half>=f.H {continue}
+  // A small fixed palette of face-level tones reads well in ANSI.
+  shade:=.52+.24*(float64(p[1])/voxelSize)+.12*math.Sin(float64(p[0]*7+p[2]*11))
+  shade=clamp(shade*tint,.24,1)
+  color:=RGB{uint8(clamp(float64(albedo.R)*shade,0,255)),uint8(clamp(float64(albedo.G)*shade,0,255)),uint8(clamp(float64(albedo.B)*shade,0,255))}
+  for yy:=screenY-half;yy<=screenY+half;yy++ {
+   if yy<0||yy>=f.H {continue}
+   for xx:=sx-half;xx<=sx+half;xx++ {
+    if xx<0||xx>=f.W {continue}
+    idx:=yy*f.W+xx
+    if pz<f.Depth[idx] {f.Depth[idx]=pz;f.Pixels[idx]=color}
    }
-   for k,v:=range corners {corners[k]=transform(v.x,v.y,v.z)}
-   // Do not project faces crossing the near plane; a future near-plane
-   // clipper can handle those when interior asteroid views are supported.
-   valid:=true
-   for _,v:=range corners {if v.z<=1.5 {valid=false;break}}
-   if !valid {continue}
-   normal:=corners[1].sub(corners[0]).cross(corners[2].sub(corners[0])).norm()
-   midpoint:=v3{(corners[0].x+corners[2].x)/2,(corners[0].y+corners[2].y)/2,(corners[0].z+corners[2].z)/2}
-   // Back-face culling prevents the opposite wall from showing through.
-   if normal.dot(midpoint)>=0 {continue}
-   shade:=clamp((.42+.5*math.Max(0,normal.dot(light)))*tint,.24,1)
-   shade*=.93+.07*math.Sin(float64(x*7+y*13+z*11))
-   color:=RGB{uint8(clamp(float64(albedo.R)*shade,0,255)),uint8(clamp(float64(albedo.G)*shade,0,255)),uint8(clamp(float64(albedo.B)*shade,0,255))}
-   rasterTriangle(f,corners[0],corners[1],corners[2],focal,color)
-   rasterTriangle(f,corners[0],corners[2],corners[3],focal,color)
   }
  }
 }
