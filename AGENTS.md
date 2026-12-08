@@ -11,7 +11,7 @@ Star King is a Go fantasy spaceship simulator experienced **from inside** a perm
 - **Do not modify the root README.md** unless the human explicitly approves it.
 - Do not require direct access to the Debian test server, SSH credentials, sudo, desktop graphics or audio. Do not deploy or configure that server.
 - Preserve `go test ./...`, `go vet ./...`, and `go build ./cmd/starking`.
-- Prefer small, reviewable, deterministic changes on a branch/PR over large speculative rewrites or direct feature pushes to `main`.
+- Prefer small, deterministic, directly committed changes to `main` as requested by the project owner. Do not create GitHub issues or PRs unless explicitly requested.
 - The world navigates in **2D**; renderable solids and camera/window views are **3D**. Keep the transform between these coordinate spaces explicit.
 - Simulation is authoritative and terminal-independent; terminal widgets issue validated commands and render snapshots. In-game instruments must not inadvertently expose omniscient state where sensors should be imperfect.
 - A ship's layout and mounted Windows/Interfaces are physically fixed. Installed equipment and behavior may be upgraded.
@@ -26,11 +26,11 @@ Star King is a Go fantasy spaceship simulator experienced **from inside** a perm
 4. Include PuTTY manual-test instructions for anything visual or interactive.
 5. Preserve existing settings, controls, and rendering modes unless the task calls for changing them.
 6. Update design notes/roadmap when a technical or gameplay decision changes.
-7. Ask for human approval before deploying, merging high-risk changes, introducing network permissions, or expanding scope.
+7. Ask for human approval before deploying to Debian, introducing network permissions, or expanding scope. Routine focused code fixes may be committed directly to `main`.
 
-## Current next issue
+## Current status
 
-Fix the all-direction sky: `internal/render/render.go` currently seeds stars only with positive world Z. Generate a deterministic 360-degree celestial distribution; verify different headings and coherent wraparound without redesigning the renderer. See `docs/roadmap.md`.
+The all-direction sky generation was fixed in `internal/render/render.go` with deterministic 360-degree coverage tests. Await player verification on Debian/PuTTY; see `docs/roadmap.md` for the next gameplay milestones.
 
 ## Game-design priorities
 
