@@ -46,6 +46,11 @@ func drawVoxelRock(f *Frame,rock voxelRock,center v3,rotation,radius,focal,tint 
  if center.z<=1 {return}
  apparent:=radius*focal/center.z
  if apparent<1.6 {return}
+ // Reject entire offscreen bodies before visiting their cube surfaces.
+ bound:=radius*focal/math.Max(center.z-radius,1.5)
+ screenX:=float64(f.W)/2+center.x*focal/center.z
+ screenY:=float64(f.H)/2-center.y*focal/center.z
+ if screenX+bound<0||screenX-bound>=float64(f.W)||screenY+bound<0||screenY-bound>=float64(f.H) {return}
  sn,cs:=math.Sin(rotation),math.Cos(rotation)
  sy,cy:=math.Sin(rotation*.37),math.Cos(rotation*.37)
  transform:=func(x,y,z float64) v3 {
