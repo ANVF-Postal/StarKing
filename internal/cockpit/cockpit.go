@@ -174,11 +174,23 @@ func Render(w, h int, snap sim.Snapshot, frame *render.Frame, view ViewMode, col
 		s.Text(1, 7, "Press Q to quit.", muted, bg)
 		return s
 	}
-	label := fmt.Sprintf("STAR KING  /  COCKPIT LAB     VIEW:%s  COLOR:%s", view.Name(), color.Name())
+	label := fmt.Sprintf("STAR KING  /  NAVIGATION LAB     VIEW:%s  COLOR:%s", view.Name(), color.Name())
 	s.Text(2, 0, clip(label, w-3), green, bg)
 	s.HLine(1, 1, w-2, '─', muted, bg)
 	viewportHeight := h - 13
+	targetName:="NO TARGET"
+	navColor:=amber
+	if len(snap.Destinations)>0 {
+		d:=snap.Destinations[snap.Navigation.Target]
+		targetName=d.Name
+		navColor=render.RGB{R:d.Color[0],G:d.Color[1],B:d.Color[2]}
+	}
 	s.Box(1, 2, w-2, viewportHeight, "FORWARD WINDOW / CAMERA 01", muted, bg)
+	if len(snap.Destinations)>0 {
+		nav:=snap.Navigation
+		bearing:=math.Mod(nav.Bearing*180/math.Pi+360,360)
+		s.Text(4,4,clip(fmt.Sprintf("TARGET %s  /  RNG %06.0f  /  BRG %05.1f",targetName,nav.Distance,bearing),w-9),navColor,bg)
+	}
 	Encode(frame, s, 2, 3, view)
 	panelY := viewportHeight + 3
 	gap := 1
@@ -193,7 +205,7 @@ func Render(w, h int, snap sim.Snapshot, frame *render.Frame, view ViewMode, col
 		fmt.Sprintf("HDG %06.2f DEG", heading),
 		fmt.Sprintf("VEL %07.2f U/S", speed),
 		fmt.Sprintf("X %7.1f   Y %7.1f", snap.Ship.Position.X, snap.Ship.Position.Y),
-		"NAV PLANE: X / Y",
+		fmt.Sprintf("TGT: %s",clip(targetName,16)),
 	})
 	WritePanel(s, x2, panelY, colWidth, "PROPULSION", []string{
 		fmt.Sprintf("THROTTLE %3.0f%%", snap.Ship.Throttle*100),
@@ -223,7 +235,7 @@ func Render(w, h int, snap sim.Snapshot, frame *render.Frame, view ViewMode, col
 	}
 	s.Text(2, footY, clip(fmt.Sprintf("%s  |  REFRESH %.0f FPS  |  LAST WRITE %d B  |  %s", state, fps, bytesLast, message), w-4), amber, bg)
 	s.Text(2, footY+1, clip("A/D or LEFT/RIGHT: TURN   W/S or UP/DOWN: THROTTLE   X: CUT   P: PAUSE   R: RESET", w-4), green, bg)
-	s.Text(2, footY+2, clip("M: RENDER MODE   C: COLOR MODE   Q / CTRL-C: QUIT", w-4), muted, bg)
+	s.Text(2, footY+2, clip("N: NEXT NAV TARGET   M: RENDER MODE   C: COLOR MODE   Q: QUIT", w-4), muted, bg)
 	return s
 }
 func clip(s string, max int) string {
