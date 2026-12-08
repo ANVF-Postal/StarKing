@@ -139,7 +139,7 @@ func (r *Renderer) Render(f *Frame, s sim.Snapshot) {
 	for i := range f.Pixels {
 		y := i / f.W
 		k := float64(y) / float64(f.H)
-		f.Pixels[i] = RGB{uint8(4 + 3*k), uint8(10 + 5*k), uint8(20 + 8*k)}
+		f.Pixels[i] = RGB{uint8(8 + 5*k), uint8(8 + 5*k), uint8(8 + 4*k)}
 		f.Depth[i] = 1e8
 	}
 	focal := float64(f.H) * .5 / math.Tan(62*math.Pi/360)
@@ -148,7 +148,7 @@ func (r *Renderer) Render(f *Frame, s sim.Snapshot) {
 		px, py, visible := projectStar(st, s.Ship.Heading, focal, f.W, f.H)
 		if visible {
 			c := uint8(75 + st.bright*160)
-			f.Set(px, py, RGB{c, c, uint8(math.Min(255, float64(c)*1.1))})
+			f.Set(px, py, RGB{c, uint8(float64(c)*.99), uint8(float64(c)*.96)})
 		}
 	}
 	for _, d := range s.Destinations {
@@ -166,7 +166,7 @@ func (r *Renderer) Render(f *Frame, s sim.Snapshot) {
 		}
 		if cx+j >= 0 && cx+j < f.W {
 			idx := cy*f.W + cx + j
-			f.Pixels[idx] = blend(f.Pixels[idx], RGB{75, 183, 154}, .48)
+			f.Pixels[idx] = blend(f.Pixels[idx], RGB{104, 200, 172}, .48)
 		}
 	}
 	for j := -3; j <= 3; j++ {
@@ -238,7 +238,7 @@ func (r *Renderer) drawAsteroid(f *Frame, ship sim.Ship, a sim.Asteroid, focal f
 		if fi%7 == 0 {
 			shade *= .84
 		}
-		color := RGB{uint8(32 + 112*shade), uint8(53 + 127*shade), uint8(63 + 128*shade)}
+		color := RGB{uint8(38 + 118*shade), uint8(38 + 116*shade), uint8(36 + 111*shade)}
 		rasterTriangle(f, v0, v1, v2, focal, color)
 	}
 }
@@ -273,7 +273,7 @@ func rasterTriangle(f *Frame, a, b, c v3, focal float64, color RGB) {
 			}
 			f.Depth[i] = z
 			if math.Min(u, math.Min(v, w)) < .035 {
-				f.Pixels[i] = blend(color, RGB{11, 24, 32}, .32)
+				f.Pixels[i] = blend(color, RGB{18, 18, 17}, .32)
 			} else {
 				f.Pixels[i] = color
 			}
@@ -312,7 +312,7 @@ func (r *Renderer) applyCloud(f *Frame, s sim.Snapshot, focal float64) {
 			}
 			opacity := clamp(sum*.20, 0, .68)
 			swirl := .5 + .5*math.Sin(float64(x)*.037+float64(y)*.031+s.Time*.04)
-			cloudColor := RGB{uint8(35 + 27*swirl), uint8(64 + 33*swirl), uint8(90 + 70*swirl)}
+			cloudColor := RGB{uint8(38 + 36*swirl), uint8(36 + 31*swirl), uint8(45 + 42*swirl)}
 			f.Pixels[i] = blend(f.Pixels[i], cloudColor, opacity)
 		}
 	}
