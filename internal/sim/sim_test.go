@@ -70,3 +70,16 @@ func TestNavigationTargetsAndBearing(t *testing.T) {
 	w.Ship.Position=w.Destinations[0].Position
 	if !w.Navigation().Arrival {t.Fatal("arrival not detected")}
 }
+
+func TestProtectedSpaceBoundaries(t *testing.T) {
+	w:=NewWorld()
+	if !w.InProtectedSpace() {t.Fatal("starting harbor must be protected")}
+	w.Ship.Position=Vec2{X:145,Y:0}
+	if !w.InProtectedSpace() {t.Fatal("protection boundary must be inclusive")}
+	w.Ship.Position=Vec2{X:146,Y:0}
+	if w.InProtectedSpace() {t.Fatal("outside harbor perimeter should be unprotected")}
+	w.Ship.Position=w.Destinations[1].Position
+	if !w.InProtectedSpace() {t.Fatal("outpost should have a protected perimeter")}
+	w.Ship.Position=Vec2{X:900,Y:1200}
+	if w.InProtectedSpace() {t.Fatal("open space should be unprotected")}
+}
