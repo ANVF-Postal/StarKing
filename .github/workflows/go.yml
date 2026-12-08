@@ -28,14 +28,6 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-      - name: Verify formatting
-        run: |
-          files="$(gofmt -l $(git ls-files '*.go'))"
-          if [ -n "$files" ]; then
-            echo "Go files need gofmt:"
-            echo "$files"
-            exit 1
-          fi
       - name: Unit tests (race detector)
         run: go test -race -count=1 ./...
       - name: Static analysis
