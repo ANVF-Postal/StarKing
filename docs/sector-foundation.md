@@ -12,7 +12,9 @@ Star King uses static destination coordinates in a large, continuous 2D navigati
 
 These coordinates, names and distances are provisional. Security radii define geographic protection; **they do not yet spawn patrols, suppress combat, or enforce docking rules**. The first voyage is intentionally long; current manual controls are temporary until route-based autopilot exists.
 
-Asteroids now have explicit material flavors (clay-grey, brown, charcoal and ice) that affect their shaded appearance and can later inform scanners and mining. The three starter rocks use the first three materials; ice bodies are supported but not yet placed. Asteroids and the gas cloud remain near the origin as a local visual test field. Later, the sector will contain multiple charted hazard fields and dynamically changing traffic.
+Asteroids now have explicit material flavors (clay-grey, brown, charcoal and ice) that affect their shaded appearance and can later inform scanners and mining. The three starter rocks use the first three materials; ice bodies are supported but not yet placed. The starting sector also includes named charted regions: **Meridian Shoals** (mixed clay/brown/charcoal asteroid field), **Kestrel Rubble** (charcoal/brown debris), **Violet Drift** (gas hazard), and **Pale Reach** (ice/charcoal/clay field). Asteroid locations and their per-body shade variations are deterministic, with material mixtures defined per region. The original three asteroids and gas cloud remain near the origin as a local visual test field.
+
+The starting ship holds a point-in-time chart issued by Meridian Exchange. Chart copies include named destinations, hazard centers, radii, density and material mix; they are separate from live world data. A dedicated chart UI, chart aging, scanners, traffic routes, collision mechanics, and dynamically drifting fields are **not implemented yet**. Later, the sector will contain multiple charted hazard fields and dynamically changing traffic.
 
 ## Visual language
 
