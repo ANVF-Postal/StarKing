@@ -141,6 +141,13 @@ func (u *UI) Render(w,h int,snap sim.Snapshot,frame *render.Frame,mode cockpit.V
   plot(px+1,py,rune('1'+i%9),amber)
  }
  sx,sy:=u.screenPoint(snap.Ship.Position,w,h);plot(sx,sy,'▲',mint)
+ // Targeting markers must be the topmost chart layer so a plotted course
+ // or waypoint can never hide the deliberate [destination] indication.
+ if u.Selected>=0&&u.Selected<len(snap.Destinations) {
+  dx,dy:=u.screenPoint(snap.Destinations[u.Selected].Position,w,h)
+  plot(dx-1,dy,'[',amber)
+  plot(dx+1,dy,']',amber)
+ }
  info:="NO PLANET TARGETED  /  FREE ROUTE"
  if u.Selected>=0&&u.Selected<len(snap.Destinations) {
   d:=snap.Destinations[u.Selected]
