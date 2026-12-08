@@ -144,8 +144,8 @@ func NewWorld() *World {
 			{ID: 3, Position: Vec2{-50, 180}, Radius: 14, Spin: .06, Seed: 3013, Material: RockCharcoal, Tint:.88, Altitude:-52},
             // Near-field visual landmarks deliberately occupy generous
             // screen space above and below the horizon at the starting ship.
-            {ID: 4, Position: Vec2{X:-44,Y:105}, Radius: 42, Spin: -.055, Seed: 7011, Material: RockClay, Tint:1.04, Altitude:50},
-            {ID: 5, Position: Vec2{X:48,Y:118}, Radius: 45, Spin: .045, Seed: 8213, Material: RockIce, Tint:1.08, Altitude:-54},
+            {ID: 4, Position: Vec2{X:-44,Y:105}, Radius: 40, Spin: -.055, Seed: 7011, Material: RockClay, Tint:1.04, Altitude:45},
+            {ID: 5, Position: Vec2{X:48,Y:118}, Radius: 43, Spin: .045, Seed: 8213, Material: RockIce, Tint:1.08, Altitude:-48},
 		},
 		Cloud: Cloud{Center: Vec2{30, 138}, Radius: 125, Seed: 819},
 		Destinations: []Destination{
