@@ -118,9 +118,9 @@ type Snapshot struct {
 func NewWorld() *World {
 	w := &World{
 		Asteroids: []Asteroid{
-			{ID: 1, Position: Vec2{-8, 77}, Radius: 11, Spin: .11, Seed: 1001, Material: RockClay, Tint:.94, Altitude:-15},
-			{ID: 2, Position: Vec2{34, 145}, Radius: 17, Spin: -.075, Seed: 4401, Material: RockBrown, Tint:1.07, Altitude:24},
-			{ID: 3, Position: Vec2{-50, 180}, Radius: 14, Spin: .06, Seed: 3013, Material: RockCharcoal, Tint:.88, Altitude:-34},
+			{ID: 1, Position: Vec2{-8, 77}, Radius: 11, Spin: .11, Seed: 1001, Material: RockClay, Tint:.94, Altitude:-24},
+			{ID: 2, Position: Vec2{34, 145}, Radius: 17, Spin: -.075, Seed: 4401, Material: RockBrown, Tint:1.07, Altitude:43},
+			{ID: 3, Position: Vec2{-50, 180}, Radius: 14, Spin: .06, Seed: 3013, Material: RockCharcoal, Tint:.88, Altitude:-52},
 		},
 		Cloud: Cloud{Center: Vec2{30, 138}, Radius: 125, Seed: 819},
 		Destinations: []Destination{
@@ -246,24 +246,42 @@ func (w *World) ExportChart(source string) SectorChart {
 	return chart
 }
 
+// generateHazardRocks places bodies throughout a thick, irregular volume.
+// The navigation chart only records X/Y; elevation affects the perspective
+// view, allowing rocks to appear above, below and alongside the ship.
 func generateHazardRocks(regions []HazardRegion) []Asteroid {
-	var rocks []Asteroid
-	id:=100
-	for regionIndex,h:=range regions {
-		if h.Kind==HazardGas || len(h.Materials)==0 {continue}
-		count:=int(12+28*h.Density)
-		for i:=0;i<count;i++ {
-			seed:=uint32((regionIndex+1)*7919+i*1013)
-			angle:=hash(int64(i),int64(regionIndex),seed)*2*math.Pi
-			radius:=h.Radius*math.Sqrt(hash(int64(i+29),int64(regionIndex),seed))
-			pos:=h.Center.Add(Vec2{math.Sin(angle)*radius,math.Cos(angle)*radius})
-			material:=h.Materials[int(hash(int64(i+71),int64(regionIndex),seed)*float64(len(h.Materials)))%len(h.Materials)]
-			tint:=.84+.32*hash(int64(i+113),int64(regionIndex),seed)
-			rocks=append(rocks,Asteroid{ID:id,Position:pos,Radius:3+11*hash(int64(i+151),int64(regionIndex),seed),Spin:(hash(int64(i+173),int64(regionIndex),seed)-.5)*.16,Seed:seed,Material:material,Tint:tint,Altitude:(hash(int64(i+191),int64(regionIndex),seed)-.5)*h.Radius*.55})
-			id++
-		}
-	}
-	return rocks
+ var rocks []Asteroid
+ id:=100
+ for regionIndex,h:=range regions {
+  if h.Kind==HazardGas||len(h.Materials)==0 {continue}
+  // Dense fields get more bodies. Each region has its own radius and
+  // material mix, and can later receive separate size distributions.
+  count:=int(20+70*h.Density)
+  for i:=0;i<count;i++ {
+   seed:=uint32((regionIndex+1)*7919+i*1013)
+   angle:=hash(int64(i),int64(regionIndex),seed)*2*math.Pi
+   radial:=h.Radius*math.Sqrt(hash(int64(i+29),int64(regionIndex),seed))
+   pos:=h.Center.Add(Vec2{X:math.Sin(angle)*radial,Y:math.Cos(angle)*radial})
+   material:=h.Materials[int(hash(int64(i+71),int64(regionIndex),seed)*float64(len(h.Materials)))%len(h.Materials)]
+   tint:=.84+.32*hash(int64(i+113),int64(regionIndex),seed)
+   // Broad altitude distribution: deliberately NOT concentrated in a thin
+   // central sheet. Sizable overhangs make near/far parallax obvious.
+   height:=h.Radius*.95*(2*hash(int64(i+191),int64(regionIndex),seed)-1)
+   // Smaller gravel dominates, with occasional striking large boulders.
+   sizeRoll:=hash(int64(i+151),int64(regionIndex),seed)
+   size:=3+15*sizeRoll*sizeRoll
+   if hash(int64(i+227),int64(regionIndex),seed)>.89 {
+    size=20+22*hash(int64(i+269),int64(regionIndex),seed)
+   }
+   rocks=append(rocks,Asteroid{
+    ID:id,Position:pos,Altitude:height,Radius:size,
+    Spin:(hash(int64(i+173),int64(regionIndex),seed)-.5)*.16,
+    Seed:seed,Material:material,Tint:tint,
+   })
+   id++
+  }
+ }
+ return rocks
 }
 
 func (w *World) Snapshot() Snapshot {
