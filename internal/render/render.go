@@ -210,6 +210,21 @@ func (r *Renderer) drawDestination(f *Frame, ship sim.Ship, d sim.Destination, f
 	}
 }
 
+// asteroidAlbedo gives each rock material a recognizable, restrained hue.
+// Brightness still comes from face lighting, rather than a flat material color.
+func asteroidAlbedo(material sim.RockMaterial) RGB {
+	switch material {
+	case sim.RockBrown:
+		return RGB{150, 106, 72}
+	case sim.RockCharcoal:
+		return RGB{91, 91, 88}
+	case sim.RockIce:
+		return RGB{192, 201, 202}
+	default:
+		return RGB{143, 132, 117}
+	}
+}
+
 func (r *Renderer) drawAsteroid(f *Frame, ship sim.Ship, a sim.Asteroid, focal float64) {
 	m, ok := r.objects[a.ID]
 	if !ok {
@@ -238,7 +253,8 @@ func (r *Renderer) drawAsteroid(f *Frame, ship sim.Ship, a sim.Asteroid, focal f
 		if fi%7 == 0 {
 			shade *= .84
 		}
-		color := RGB{uint8(38 + 118*shade), uint8(38 + 116*shade), uint8(36 + 111*shade)}
+		albedo := asteroidAlbedo(a.Material)
+		color := RGB{uint8(float64(albedo.R)*shade), uint8(float64(albedo.G)*shade), uint8(float64(albedo.B)*shade)}
 		rasterTriangle(f, v0, v1, v2, focal, color)
 	}
 }
