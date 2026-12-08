@@ -55,7 +55,9 @@ type Asteroid struct {
 	Position               Vec2
 	Radius, Rotation, Spin float64
 	Seed                   uint32
- Altitude float64 // visual elevation above or below the navigation plane
+ Altitude float64 // elevation above or below the navigation plane
+ Velocity Vec3 // low-cost rigid-body drift; zero means stationary
+ Fragment bool // small shattered debris is visual only, never collides
 	Material RockMaterial
 	Tint float64 // deterministic per-body variation in albedo
 }
@@ -231,6 +233,7 @@ func (w *World) Step(dt float64) {
   w.Ship.Position = w.Ship.Position.Add(w.Ship.Velocity.Scale(dt))
   w.enforcePlanetStandoff(oldPosition)
  }
+	w.stepAsteroidBodies(dt)
 	for i := range w.Asteroids {
 		w.Asteroids[i].Rotation += w.Asteroids[i].Spin * dt
 	}
