@@ -144,3 +144,45 @@ func TestEachFieldApproachHasLargeVisibleRocksAtBothElevations(t *testing.T) {
   }
  }
 }
+
+
+// Regression for the real bug: mesh vertices must include the body's world
+// altitude. Previous tests only counted upper/lower pixels, allowing a mesh
+// incorrectly centered on the horizon to pass because it spans both halves.
+func TestFullSizeAsteroidMeshTracksWorldAltitude(t *testing.T) {
+ for _,tc:=range []struct{name string; altitude float64; upper bool}{
+  {"high",65,true},
+  {"low",-65,false},
+ } {
+  t.Run(tc.name,func(t *testing.T) {
+   a:=sim.Asteroid{
+    ID:9821,Position:sim.Vec2{X:0,Y:200},Altitude:tc.altitude,
+    Radius:32,Seed:314159,Tint:1,Material:sim.RockClay,
+   }
+   f:=NewFrame(200,120)
+   NewRenderer([]sim.Asteroid{a}).Render(f,sim.Snapshot{
+    Asteroids:[]sim.Asteroid{a},
+   })
+   count:=0
+   sumY:=0
+   top,bottom:=0,0
+   for y:=0;y<f.H;y++ {
+    for x:=0;x<f.W;x++ {
+     if f.Depth[y*f.W+x]>=1e8 {continue}
+     count++
+     sumY+=y
+     if y<f.H/2 {top++} else {bottom++}
+    }
+   }
+   if count<100 {t.Fatalf("expected a full-size mesh, got %d pixels",count)}
+   centroid:=float64(sumY)/float64(count)
+   if tc.upper {
+    if centroid>=float64(f.H)*.38||top<bottom*4 {
+     t.Fatalf("elevated mesh is stuck on horizon: centroid %.1f upper=%d lower=%d",centroid,top,bottom)
+    }
+   } else if centroid<=float64(f.H)*.62||bottom<top*4 {
+    t.Fatalf("negative-altitude mesh is stuck on horizon: centroid %.1f upper=%d lower=%d",centroid,top,bottom)
+   }
+  })
+ }
+}
