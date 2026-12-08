@@ -65,10 +65,35 @@ func NewRenderer(asteroids []sim.Asteroid) *Renderer {
 		r.objects[a.ID] = asteroidMesh(a.Seed)
 	}
 	rng := rand.New(rand.NewSource(5142))
-	for i := 0; i < 320; i++ {
-		r.stars = append(r.stars, star{(rng.Float64()*2 - 1) * 1500, (rng.Float64()*2 - 1) * 900, 100 + rng.Float64()*1500, .4 + rng.Float64()*.6})
+	// Sample directions uniformly on the entire celestial sphere. The old
+	// positive-Z box left the sky empty when the ship faced backward.
+	// Distant stars are directions, not objects that move as the ship translates.
+	for i := 0; i < 1800; i++ {
+		azimuth := rng.Float64() * 2 * math.Pi
+		y := rng.Float64()*2 - 1
+		radial := math.Sqrt(1 - y*y)
+		r.stars = append(r.stars, star{
+			x: radial * math.Sin(azimuth),
+			y: y,
+			z: radial * math.Cos(azimuth),
+			bright: .4 + rng.Float64()*.6,
+		})
 	}
 	return r
+}
+
+// projectStar maps a fixed world-space sky direction to the ship's camera.
+// Unlike nearby asteroids, the starfield has no positional parallax.
+func projectStar(st star, heading, focal float64, width, height int) (int, int, bool) {
+	sn, cs := math.Sin(heading), math.Cos(heading)
+	x := st.x*cs - st.z*sn
+	z := st.x*sn + st.z*cs
+	if z <= 0 {
+		return 0, 0, false
+	}
+	px := int(float64(width)/2 + x*focal/z)
+	py := int(float64(height)/2 - st.y*focal/z)
+	return px, py, px >= 0 && px < width && py >= 0 && py < height
 }
 
 // A subdivided icosahedron makes a low-poly solid with a genuinely irregular silhouette.
@@ -120,14 +145,8 @@ func (r *Renderer) Render(f *Frame, s sim.Snapshot) {
 	focal := float64(f.H) * .5 / math.Tan(62*math.Pi/360)
 	// Static celestial field rotates with camera orientation, not with ship translation.
 	for _, st := range r.stars {
-		x := st.x*math.Cos(s.Ship.Heading) - st.z*math.Sin(s.Ship.Heading)
-		z := st.x*math.Sin(s.Ship.Heading) + st.z*math.Cos(s.Ship.Heading)
-		if z < 1 {
-			continue
-		}
-		px := int(float64(f.W)/2 + x*focal/z)
-		py := int(float64(f.H)/2 - st.y*focal/z)
-		if px >= 0 && px < f.W && py >= 0 && py < f.H {
+		px, py, visible := projectStar(st, s.Ship.Heading, focal, f.W, f.H)
+		if visible {
 			c := uint8(75 + st.bright*160)
 			f.Set(px, py, RGB{c, c, uint8(math.Min(255, float64(c)*1.1))})
 		}
