@@ -189,7 +189,9 @@ func (r *Renderer) drawDestination(f *Frame, ship sim.Ship, d sim.Destination, f
 	if z<=1 {return}
 	px:=int(float64(f.W)/2+x*focal/z)
 	py:=f.H/2
-	radius:=int(clamp(d.Radius*focal/z,2,math.Min(float64(f.W),float64(f.H))*.4))
+ maxScale:=.40
+ if d.AvoidRadius>0 {maxScale=.72}
+ radius:=int(clamp(d.Radius*focal/z,2,math.Min(float64(f.W),float64(f.H))*maxScale))
 	if px+radius<0||px-radius>=f.W {return}
 	color:=RGB{d.Color[0],d.Color[1],d.Color[2]}
 	for yy:=int(math.Max(0,float64(py-radius)));yy<=int(math.Min(float64(f.H-1),float64(py+radius)));yy++ {
@@ -200,11 +202,21 @@ func (r *Renderer) drawDestination(f *Frame, ship sim.Ship, d sim.Destination, f
 			i:=yy*f.W+xx
 			if z>=f.Depth[i] {continue}
 			f.Depth[i]=z
-			shade:=clamp(.38+.57*(-rx*.4-ry*.5+math.Sqrt(math.Max(0,1-d2))*.6),.18,1)
+			normalZ:=math.Sqrt(math.Max(0,1-d2))
+   shade:=clamp(.19+.91*math.Max(0,(-rx*.40-ry*.32+normalZ*.84)),.13,1)
 			if d.Radius<80 {
 				// Angular struts make stations read differently from planets.
 				if math.Abs(rx)>.72||math.Abs(ry)>.72 {shade*=.55}
-			} else if math.Sin(rx*17+ry*9)> .3 {shade*=.72}
+			} else {
+    // Broad bands and broken patches curve with the sphere instead of
+    // drawing flat stripes across a circular sprite.
+    latitude:=math.Asin(clamp(-ry,-1,1))
+    longitude:=math.Atan2(rx,normalZ)
+    terrain:=math.Sin(latitude*11+math.Sin(longitude*5)*.8)+.5*math.Sin(longitude*17+latitude*8)
+    if terrain>.38 {shade*=.68}
+    if math.Abs(latitude)>.95 {shade=math.Min(1,shade*1.17)}
+    shade*=.64+.36*math.Pow(normalZ,.35)
+   }
 			f.Pixels[i]=RGB{uint8(float64(color.R)*shade),uint8(float64(color.G)*shade),uint8(float64(color.B)*shade)}
 		}
 	}
@@ -233,7 +245,7 @@ func (r *Renderer) drawAsteroid(f *Frame, ship sim.Ship, a sim.Asteroid, focal f
 	dx := a.Position.X - ship.Position.X
 	dz := a.Position.Y - ship.Position.Y
 	sn, cs := math.Sin(ship.Heading), math.Cos(ship.Heading)
-	center := v3{dx*cs - dz*sn, 0, dx*sn + dz*cs}
+	center := v3{dx*cs - dz*sn, a.Altitude, dx*sn + dz*cs}
 	transformed := make([]v3, len(m.vertices))
 	for i, v := range m.vertices {
 		sy, cy := math.Sin(a.Rotation), math.Cos(a.Rotation)
