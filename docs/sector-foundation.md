@@ -48,6 +48,8 @@ This is an instrument UI prototype, not a fully playable navigation system. It i
 
 ## Navigation path prototype
 
-Navigation now has two clickable modes below the map: **VIEW** (inspect and pan) and **PATH** (plot). In PATH, click a destination, then click empty chart cells to append spline control points. Drag the circular waypoint handles to reposition them. Use UNDO to remove the last point, CLEAR to reset points, and FINALIZE to freeze the preview. Finalizing returns to VIEW and reveals LAUNCH. LAUNCH starts a real-time autopilot that follows sampled Catmull-Rom points; STOP disengages it. The route persists when changing seats. The Captain's observation window is taller and its system readouts are compact.
+Navigation has two clickable modes below the map: **VIEW** (inspect and pan) and **PATH** (plot). In both modes, **hold the left mouse button and drag empty chart space to pan**; use the wheel to zoom. In PATH, first click a destination, then **double-left-click or right-click** empty chart space to add spline control points. **Left-drag** an existing circular waypoint to move it; **double-left-click or right-click** a waypoint to remove it. UNDO removes the last point, and **CLEAR is always visible** in both modes and erases the entire course. FINALIZE returns to VIEW and reveals LAUNCH; STOP disengages the autopilot.
 
-This is an early flight-controller prototype. It does **not** yet enforce obstacle clearance, fuel budgets or guaranteed arrival. The autopilot uses simplified thrust/turn/braking and may need tuning. Always test with a short course first.
+While a voyage is underway, switching to PATH and changing the destination or control points **replans the active autopilot immediately**, from the ship's current position. It does not disengage unless STOP or CLEAR is clicked. Any edited route must be FINALIZEd again before a new launch after stopping.
+
+This is an early flight-controller prototype without obstacle clearance or fuel budgets; navigation and braking still need playtesting.
