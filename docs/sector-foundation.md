@@ -82,3 +82,10 @@ Asteroid fields are now *thick visual volumes*, rather than thin navigation-plan
 The original verticality pass scattered tiny rocks far above and below the chart plane, but large rocks remained visually near the plane. The correction distributes **full-size boulders** at substantial positive and negative elevations in every physical asteroid field, and includes explicit large elevated landmark rocks. The renderer projects their true world-space XYZ coordinates, rather than treating altitude as a purely cosmetic speck layer. Planet, station and ship navigation remain on the XY sheet; `sim.Vec3`, `Asteroid.WorldPosition()` and `Ship.WorldPosition()` provide an explicit three-dimensional coordinate model ready for future movement and collision work. The big-boulder distribution and deterministic height range are covered by generation and projection tests.
 
 This pass still does not activate ship-asteroid collisions, slowdown, rigid-body pushing, or sensor warnings; these are separate gameplay features.
+
+
+## Elevated boulder visibility verification
+
+A follow-up playtest showed that positive/negative 3D coordinates alone did not guarantee large, readable rocks in the terminal view. At steep elevation angles, a rock can leave the camera's vertical field of view before it becomes visually large. Meanwhile, low ambient lighting caused broad rock faces to blend into the near-black sky.
+
+Each physical asteroid field now includes large elevated approach rocks positioned at visible angles relative to an XY-sheet vessel, and the opening flight corridor includes substantial nearby elevated boulders. Full-size asteroid meshes have a stronger neutral diffuse-light floor, while distant small bodies retain their depth-tested single-pixel LOD. Tests check actual projected boulder coverage from typical field approaches, plus half-block terminal-cell size and brightness contrast at both 80×24 and 100×32. Field collision and sensor mechanics remain future work.
