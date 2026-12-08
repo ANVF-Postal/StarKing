@@ -34,6 +34,7 @@ type Asteroid struct {
 	Radius, Rotation, Spin float64
 	Seed                   uint32
 	Material RockMaterial
+	Tint float64 // deterministic per-body variation in albedo
 }
 type Destination struct {
 	Name string
@@ -51,6 +52,26 @@ type Navigation struct {
 	InProtectedSpace bool
 }
 
+type HazardKind uint8
+const (
+	HazardAsteroids HazardKind = iota
+	HazardDebris
+	HazardGas
+)
+type HazardRegion struct {
+	Name string
+	Kind HazardKind
+	Center Vec2
+	Radius float64
+	Density float64
+	Materials []RockMaterial // dominant mix, may contain multiple materials
+}
+type SectorChart struct {
+	IssuedAt float64
+	Source string
+	Destinations []Destination
+	Hazards []HazardRegion
+}
 type Cloud struct {
 	Center Vec2
 	Radius float64
@@ -61,6 +82,8 @@ type World struct {
 	Asteroids []Asteroid
 	Cloud     Cloud
 	Destinations []Destination
+	Hazards []HazardRegion
+	Chart SectorChart
 	Target int
 	Time      float64
 	Paused    bool
@@ -71,6 +94,7 @@ type Snapshot struct {
 	Asteroids                   []Asteroid
 	Cloud                       Cloud
 	Destinations []Destination
+	Hazards []HazardRegion
 	Navigation Navigation
 	Time                        float64
 	Paused                      bool
@@ -78,11 +102,11 @@ type Snapshot struct {
 }
 
 func NewWorld() *World {
-	return &World{
+	w := &World{
 		Asteroids: []Asteroid{
-			{ID: 1, Position: Vec2{-8, 77}, Radius: 11, Spin: .11, Seed: 1001, Material: RockClay},
-			{ID: 2, Position: Vec2{34, 145}, Radius: 17, Spin: -.075, Seed: 4401, Material: RockBrown},
-			{ID: 3, Position: Vec2{-50, 180}, Radius: 14, Spin: .06, Seed: 3013, Material: RockCharcoal},
+			{ID: 1, Position: Vec2{-8, 77}, Radius: 11, Spin: .11, Seed: 1001, Material: RockClay, Tint:.94},
+			{ID: 2, Position: Vec2{34, 145}, Radius: 17, Spin: -.075, Seed: 4401, Material: RockBrown, Tint:1.07},
+			{ID: 3, Position: Vec2{-50, 180}, Radius: 14, Spin: .06, Seed: 3013, Material: RockCharcoal, Tint:.88},
 		},
 		Cloud: Cloud{Center: Vec2{30, 138}, Radius: 125, Seed: 819},
 		Destinations: []Destination{
@@ -91,6 +115,15 @@ func NewWorld() *World {
 			{Name:"VERDANT", Position:Vec2{X:1750,Y:3800}, Color:[3]uint8{120,199,91}, Radius:105, SafeRadius:350},
 		},
 	}
+	w.Hazards=[]HazardRegion{
+		{Name:"Meridian Shoals",Kind:HazardAsteroids,Center:Vec2{X:-280,Y:610},Radius:260,Density:.65,Materials:[]RockMaterial{RockClay,RockBrown,RockCharcoal}},
+		{Name:"Kestrel Rubble",Kind:HazardDebris,Center:Vec2{X:-710,Y:1580},Radius:180,Density:.45,Materials:[]RockMaterial{RockCharcoal,RockBrown}},
+		{Name:"Violet Drift",Kind:HazardGas,Center:Vec2{X:500,Y:1800},Radius:420,Density:.72},
+		{Name:"Pale Reach",Kind:HazardAsteroids,Center:Vec2{X:1260,Y:3120},Radius:310,Density:.4,Materials:[]RockMaterial{RockIce,RockCharcoal,RockClay}},
+	}
+	w.Asteroids=append(w.Asteroids,generateHazardRocks(w.Hazards)...)
+	w.Chart=w.ExportChart("MERIDIAN EXCHANGE")
+	return w
 }
 
 func clamp(v, lo, hi float64) float64 { return math.Max(lo, math.Min(hi, v)) }
@@ -142,10 +175,41 @@ func (w *World) Step(dt float64) {
 	}
 }
 
+// ExportChart is a point-in-time copy of known static geography. It does not
+// expose moving contacts, and subsequent world changes cannot mutate the chart.
+func (w *World) ExportChart(source string) SectorChart {
+	chart:=SectorChart{IssuedAt:w.Time,Source:source,Destinations:append([]Destination(nil),w.Destinations...)}
+	for _,h:=range w.Hazards {
+		h.Materials=append([]RockMaterial(nil),h.Materials...)
+		chart.Hazards=append(chart.Hazards,h)
+	}
+	return chart
+}
+
+func generateHazardRocks(regions []HazardRegion) []Asteroid {
+	var rocks []Asteroid
+	id:=100
+	for regionIndex,h:=range regions {
+		if h.Kind==HazardGas || len(h.Materials)==0 {continue}
+		count:=int(12+28*h.Density)
+		for i:=0;i<count;i++ {
+			seed:=uint32((regionIndex+1)*7919+i*1013)
+			angle:=hash(int64(i),int64(regionIndex),seed)*2*math.Pi
+			radius:=h.Radius*math.Sqrt(hash(int64(i+29),int64(regionIndex),seed))
+			pos:=h.Center.Add(Vec2{math.Sin(angle)*radius,math.Cos(angle)*radius})
+			material:=h.Materials[int(hash(int64(i+71),int64(regionIndex),seed)*float64(len(h.Materials)))%len(h.Materials)]
+			tint:=.84+.32*hash(int64(i+113),int64(regionIndex),seed)
+			rocks=append(rocks,Asteroid{ID:id,Position:pos,Radius:3+11*hash(int64(i+151),int64(regionIndex),seed),Spin:(hash(int64(i+173),int64(regionIndex),seed)-.5)*.16,Seed:seed,Material:material,Tint:tint})
+			id++
+		}
+	}
+	return rocks
+}
+
 func (w *World) Snapshot() Snapshot {
 	density := w.Cloud.DensityAt(w.Ship.Position)
 	return Snapshot{
-		Ship: w.Ship, Cloud: w.Cloud, Destinations: append([]Destination(nil), w.Destinations...), Navigation:w.Navigation(), Asteroids: append([]Asteroid(nil), w.Asteroids...),
+		Ship: w.Ship, Cloud: w.Cloud, Destinations: append([]Destination(nil), w.Destinations...), Navigation:w.Navigation(), Hazards:append([]HazardRegion(nil),w.Hazards...), Asteroids: append([]Asteroid(nil), w.Asteroids...),
 		Time: w.Time, Paused: w.Paused, CloudDensity: density,
 		SensorQuality: clamp(1-.8*density, .18, 1),
 	}
