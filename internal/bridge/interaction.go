@@ -39,6 +39,7 @@ func (u *UI) refreshRoute(snap sim.Snapshot) {
  controls:=append([]sim.Vec2{snap.Ship.Position},u.Waypoints...)
  controls=append(controls,snap.Destinations[u.Selected].Position)
  u.Route=sim.CatmullRom(controls,12)
+ u.Finalized=false
  u.RouteRevision++
 }
 
@@ -62,7 +63,7 @@ func (u *UI) Click(x,y,w,h int,snap sim.Snapshot) bool {
  if y==h-5 {
   if x>=2&&x<=9 {u.PathMode=false;return true}
   if x>=14&&x<=21 {u.PathMode=true;return true}
-  if x>=24&&x<=33 {
+  if x>=26&&x<=34 {
    u.Waypoints=nil
    u.Route=nil
    u.Selected=-1
@@ -83,7 +84,7 @@ func (u *UI) Click(x,y,w,h int,snap sim.Snapshot) bool {
     return true
    }
    if x>=65&&x<=72&&snap.Flight.Active {u.StopRequested=true;return true}
-  } else if x>=36&&x<=46&&u.Finalized {
+  } else if x>=36&&x<=46&&(u.Finalized||snap.Flight.Active) {
    if snap.Flight.Active {u.StopRequested=true;return true}
    u.LaunchRequested=true
    return true
@@ -125,6 +126,7 @@ func (u *UI) SyncFlight(world *sim.World) {
   u.LaunchRequested=false
   if u.Finalized {
    u.refreshRoute(world.Snapshot())
+   u.Finalized=true
    if world.SetFlightPlan(u.Route) {world.LaunchFlight()}
    u.appliedRevision=u.RouteRevision
   }
