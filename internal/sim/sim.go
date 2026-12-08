@@ -17,11 +17,23 @@ type Ship struct {
 	Throttle float64 // 0..1
 }
 
+// RockMaterial determines asteroid albedo and color; it is world data,
+// so later scanners and mining systems can inspect it without rendering.
+type RockMaterial uint8
+
+const (
+	RockClay RockMaterial = iota
+	RockBrown
+	RockCharcoal
+	RockIce
+)
+
 type Asteroid struct {
 	ID                     int
 	Position               Vec2
 	Radius, Rotation, Spin float64
 	Seed                   uint32
+	Material RockMaterial
 }
 type Destination struct {
 	Name string
@@ -68,9 +80,9 @@ type Snapshot struct {
 func NewWorld() *World {
 	return &World{
 		Asteroids: []Asteroid{
-			{ID: 1, Position: Vec2{-8, 77}, Radius: 11, Spin: .11, Seed: 1001},
-			{ID: 2, Position: Vec2{34, 145}, Radius: 17, Spin: -.075, Seed: 4401},
-			{ID: 3, Position: Vec2{-50, 180}, Radius: 14, Spin: .06, Seed: 3013},
+			{ID: 1, Position: Vec2{-8, 77}, Radius: 11, Spin: .11, Seed: 1001, Material: RockClay},
+			{ID: 2, Position: Vec2{34, 145}, Radius: 17, Spin: -.075, Seed: 4401, Material: RockBrown},
+			{ID: 3, Position: Vec2{-50, 180}, Radius: 14, Spin: .06, Seed: 3013, Material: RockCharcoal},
 		},
 		Cloud: Cloud{Center: Vec2{30, 138}, Radius: 125, Seed: 819},
 		Destinations: []Destination{
