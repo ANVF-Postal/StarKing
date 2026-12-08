@@ -1,6 +1,7 @@
 package render
 
 import (
+ "math"
  "testing"
 
  "github.com/ANVF-Postal/StarKing/internal/sim"
