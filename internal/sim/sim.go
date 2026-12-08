@@ -87,6 +87,7 @@ type World struct {
 	Target int
 	Time      float64
 	Paused    bool
+ Flight FlightPlan
 }
 
 type Snapshot struct {
@@ -163,6 +164,7 @@ func (w *World) Step(dt float64) {
 		return
 	}
 	w.Time += dt
+ w.autopilot(dt)
 	density := w.Cloud.DensityAt(w.Ship.Position)
 	direction := Vec2{math.Sin(w.Ship.Heading), math.Cos(w.Ship.Heading)}
 	// Deliberately game-like cloud drag, not realistic interstellar physics.
@@ -215,7 +217,7 @@ func (w *World) Snapshot() Snapshot {
 	density := w.Cloud.DensityAt(w.Ship.Position)
 	return Snapshot{
 		Ship: w.Ship, Cloud: w.Cloud, Destinations: append([]Destination(nil), w.Destinations...), Navigation:w.Navigation(), Hazards:hazards, Asteroids: append([]Asteroid(nil), w.Asteroids...),
-		Time: w.Time, Paused: w.Paused, CloudDensity: density,
+		Time: w.Time, Paused: w.Paused, Flight:FlightPlan{Points:append([]Vec2(nil),w.Flight.Points...),Next:w.Flight.Next,Active:w.Flight.Active,Arrived:w.Flight.Arrived}, CloudDensity: density,
 		SensorQuality: clamp(1-.8*density, .18, 1),
 	}
 }
