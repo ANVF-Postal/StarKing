@@ -131,7 +131,7 @@ func (u *UI) Render(w,h int,snap sim.Snapshot,frame *render.Frame,mode cockpit.V
  // guesses or the closest waypoint.
  route:=u.Route
  fadedDistance:=-1.0
- if len(snap.Flight.Points)>1&&(snap.Flight.Active||snap.Flight.Arrived||snap.Flight.Distance>0) {
+ if len(snap.Flight.Points)>1&&(snap.Flight.Active||(u.RouteRevision==u.appliedRevision&&(snap.Flight.Arrived||snap.Flight.Distance>0))) {
   route=snap.Flight.Points
   fadedDistance=snap.Flight.Distance
  } else if u.PathMode {
