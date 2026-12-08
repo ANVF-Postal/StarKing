@@ -42,3 +42,38 @@ func BenchmarkAsteroidRenderer(b *testing.B) {
 }
 
 
+
+func TestVoxelSelfShadowVariesAcrossSurface(t *testing.T) {
+ rock:=makeVoxelRock(73)
+ if len(rock.lighting)!=len(rock.surfaces) {t.Fatal("missing cached voxel lighting")}
+ min,max:=1.0,0.0
+ for _,shade:=range rock.lighting {
+  if shade<min {min=shade}
+  if shade>max {max=shade}
+ }
+ if max-min<.03 {t.Fatalf("expected cavity shadow variation, got %.3f..%.3f",min,max)}
+}
+
+func TestVoxelApproachDoesNotBalloon(t *testing.T) {
+ rock:=makeVoxelRock(73)
+ // The silhouette should remain within the perspective bounds of the
+ // asteroid's real voxel volume, without a shared near-sphere sprite size.
+ for _,distance:=range []float64{190,150,115,90} {
+  frame:=NewFrame(240,160)
+  for i:=range frame.Depth {frame.Depth[i]=1e8}
+  drawVoxelRock(frame,rock,v3{z:distance},0,24,130,1,RGB{143,132,117})
+  minX,maxX:=frame.W,-1
+  for i,d:=range frame.Depth {
+   if d>=1e8 {continue}
+   x:=i%frame.W
+   if x<minX {minX=x}
+   if x>maxX {maxX=x}
+  }
+  if maxX<0 {t.Fatalf("distance %.0f: rock invisible",distance)}
+  // The actual voxel radius is below 1.0 times the nominal rock radius.
+  maxDiameter:=int(2*24*130/(distance-24)*1.12)+4
+  if maxX-minX+1>maxDiameter {
+   t.Fatalf("distance %.0f: voxel silhouette ballooned to %d (max %d)",distance,maxX-minX+1,maxDiameter)
+  }
+ }
+}
