@@ -303,9 +303,11 @@ func asteroidAlbedo(material sim.RockMaterial) RGB {
 
 func (r *Renderer) drawAsteroid(f *Frame, ship sim.Ship, a sim.Asteroid, focal float64) {
 	m, ok := r.objects[a.ID]
-	if !ok {
-		return
-	}
+ if !ok {
+  m=asteroidMesh(a.Seed)
+  r.objects[a.ID]=m
+ }
+ if _,ok:=r.voxels[a.Seed];!ok {r.voxels[a.Seed]=makeVoxelRock(a.Seed)}
 	worldPosition:=a.WorldPosition()
  shipPosition:=ship.WorldPosition()
  dx := worldPosition.X - shipPosition.X
