@@ -53,3 +53,11 @@ Navigation has two clickable modes below the map: **VIEW** (inspect and pan) and
 While a voyage is underway, switching to PATH and changing the destination or control points **replans the active autopilot immediately**, from the ship's current position. It does not disengage unless STOP or CLEAR is clicked. Any edited route must be FINALIZEd again before a new launch after stopping.
 
 This is an early flight-controller prototype without obstacle clearance or fuel budgets; navigation and braking still need playtesting.
+
+## Sector scale and planetary navigation
+
+The first large planet, **Verdant**, is now rendered as a depth-tested sphere rather than a flat destination disc. Its physical radius is 240 sector units. Planetary routing maintains a 550-unit charted exclusion radius for normal traffic. The smaller 350-unit landing approach is only permitted when the planet is explicitly selected as the destination, allowing an intentional approach without flying through the rendered surface. These radii are provisional and gameplay scale is not physically astronomical.
+
+Asteroid belts now scatter rocks above and below the 2D navigation plane using deterministic visual altitudes. The ship still navigates in 2D: the third dimension is atmospheric depth in the forward observation view, not a fully navigable flight axis yet.
+
+Navigation shows the planet's exclusion ring and writes **[TARGET NAME]** around a deliberately selected target; unnamed/freeform waypoints can be placed even with no destination selected. The same world-space route is used for both map drawing and rail autopilot. Sampled routes that intersect a non-target planetary exclusion zone are bowed around the planet, with safety margin beyond its displayed radius. Normal right/double-click still adds waypoints; clicking a destination is the explicit targeting action.
