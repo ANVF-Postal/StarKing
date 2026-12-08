@@ -38,6 +38,7 @@ func TestOpeningElevatedBouldersHaveTerminalScale(t *testing.T) {
     screen:=terminal.NewScreen(size.cols,size.rows)
     Encode(frame,screen,2,4,HalfBlock)
     changed:=0
+    contrasted:=0
     minX,maxX:=size.cols,-1
     minY,maxY:=size.rows,-1
     for y:=4;y<4+fH/4;y++ {
@@ -45,12 +46,21 @@ func TestOpeningElevatedBouldersHaveTerminalScale(t *testing.T) {
       i:=y*size.cols+x
       if screen.Cells[i]==baseScreen.Cells[i] {continue}
       changed++
+      contrast:=func(a,b render.RGB) int {
+       d:=int(a.R)-int(b.R)
+       if d<0 {d=-d}
+       return d
+      }
+      topDiff:=contrast(screen.Cells[i].FG,baseScreen.Cells[i].FG)
+      bottomDiff:=contrast(screen.Cells[i].BG,baseScreen.Cells[i].BG)
+      if topDiff>15||bottomDiff>15 {contrasted++}
       if x<minX {minX=x}
       if x>maxX {maxX=x}
       if y<minY {minY=y}
       if y>maxY {maxY=y}
      }
     }
+    if contrasted<10 {t.Fatalf("%dx%d %s boulder only has %d clearly contrasted cells; should stand out against dark sky",size.cols,size.rows,tc.name,contrasted)}
     if changed<14||maxX-minX<4||maxY-minY<2 {
      t.Fatalf("%dx%d %s boulder only occupies %d terminal cells, bounds (%d,%d)..(%d,%d); too small to read as a large object",size.cols,size.rows,tc.name,changed,minX,minY,maxX,maxY)
     }
