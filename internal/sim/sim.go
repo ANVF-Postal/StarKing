@@ -38,7 +38,15 @@ type Asteroid struct {
 	Material RockMaterial
 	Tint float64 // deterministic per-body variation in albedo
 }
+type DestinationKind uint8
+
+const (
+ DestinationStation DestinationKind = iota
+ DestinationPlanet
+)
+
 type Destination struct {
+ Kind DestinationKind
 	Name string
 	Position Vec2
 	Color [3]uint8
@@ -116,11 +124,12 @@ func NewWorld() *World {
 		},
 		Cloud: Cloud{Center: Vec2{30, 138}, Radius: 125, Seed: 819},
 		Destinations: []Destination{
-			{Name:"MERIDIAN EXCHANGE", Position:Vec2{X:0,Y:0}, Color:[3]uint8{231,187,104}, Radius:22, SafeRadius:145},
-			{Name:"KESTREL OUTPOST", Position:Vec2{X:-950,Y:2100}, Color:[3]uint8{104,200,172}, Radius:20, SafeRadius:125},
-			{Name:"VERDANT", Position:Vec2{X:1750,Y:3800}, Color:[3]uint8{120,199,91}, Radius:240, SafeRadius:520, AvoidRadius:550, LandingRadius:350},
+			{Name:"MERIDIAN EXCHANGE", Kind:DestinationStation, Position:Vec2{X:0,Y:0}, Color:[3]uint8{231,187,104}, Radius:22, SafeRadius:145},
+			{Name:"KESTREL OUTPOST", Kind:DestinationStation, Position:Vec2{X:-950,Y:2100}, Color:[3]uint8{104,200,172}, Radius:20, SafeRadius:125},
+			{Name:"VERDANT", Kind:DestinationPlanet, Position:Vec2{X:1750,Y:3800}, Color:[3]uint8{120,199,91}, Radius:240, SafeRadius:520, AvoidRadius:550, LandingRadius:350},
 		},
 	}
+ w.standardizePlanetRadii()
 	w.Hazards=[]HazardRegion{
 		{Name:"Meridian Shoals",Kind:HazardAsteroids,Center:Vec2{X:-280,Y:610},Radius:260,Density:.65,Materials:[]RockMaterial{RockClay,RockBrown,RockCharcoal}},
 		{Name:"Kestrel Rubble",Kind:HazardDebris,Center:Vec2{X:-710,Y:1580},Radius:180,Density:.45,Materials:[]RockMaterial{RockCharcoal,RockBrown}},
@@ -130,6 +139,19 @@ func NewWorld() *World {
 	w.Asteroids=append(w.Asteroids,generateHazardRocks(w.Hazards)...)
 	w.Chart=w.ExportChart("MERIDIAN EXCHANGE")
 	return w
+}
+
+// Every planetary destination receives the same physical-scale and standoff
+// rules. Stations remain compact and do not acquire a planetary no-fly ring.
+func (w *World) standardizePlanetRadii() {
+ for i:=range w.Destinations {
+  d:=&w.Destinations[i]
+  if d.Kind!=DestinationPlanet {continue}
+  if d.Radius<200 {d.Radius=200}
+  if d.LandingRadius<=d.Radius {d.LandingRadius=d.Radius+110}
+  if d.AvoidRadius<=d.LandingRadius {d.AvoidRadius=d.LandingRadius+200}
+  if d.SafeRadius<d.AvoidRadius {d.SafeRadius=d.AvoidRadius}
+ }
 }
 
 func clamp(v, lo, hi float64) float64 { return math.Max(lo, math.Min(hi, v)) }
