@@ -60,6 +60,60 @@ func avg(f *render.Frame, x0, y0, x1, y1 int) render.RGB {
 	}
 	return render.RGB{R: uint8(r / n), G: uint8(g / n), B: uint8(b / n)}
 }
+// encodeBrailleCell uses the unlit samples as the cell background instead of
+// painting every occupied braille cell black. This preserves gas-cloud color
+// behind sparse stars, while keeping the star's actual RGB as foreground.
+// Contrast is measured locally: a bright cloud alone should not fill the cell
+// with dots, but a star should remain visible against that cloud.
+func encodeBrailleCell(f *render.Frame, x, y int) (rune, render.RGB, render.RGB) {
+	bits := [2][4]uint{{0, 1, 2, 6}, {3, 4, 5, 7}}
+	var pixels [2][4]render.RGB
+	minLight, maxLight := math.MaxFloat64, 0.0
+	for xx := 0; xx < 2; xx++ {
+		for yy := 0; yy < 4; yy++ {
+			c := f.At(x+xx, y+yy)
+			pixels[xx][yy] = c
+			v := light(c)
+			minLight = math.Min(minLight, v)
+			maxLight = math.Max(maxLight, v)
+		}
+	}
+	// An isolated luminous pixel must exceed its neighbors by a meaningful
+	// amount. Uniform backgrounds (including bright clouds) remain backgrounds.
+	if maxLight-minLight < 24 {
+		base := avg(f, x, y, x+2, y+4)
+		return ' ', base, base
+	}
+	threshold := math.Max(minLight+24, maxLight*.58)
+	var mask rune
+	var fgR, fgG, fgB, fgN int
+	var bgR, bgG, bgB, bgN int
+	for xx := 0; xx < 2; xx++ {
+		for yy := 0; yy < 4; yy++ {
+			c := pixels[xx][yy]
+			if light(c) >= threshold {
+				mask |= 1 << bits[xx][yy]
+				fgR += int(c.R)
+				fgG += int(c.G)
+				fgB += int(c.B)
+				fgN++
+			} else {
+				bgR += int(c.R)
+				bgG += int(c.G)
+				bgB += int(c.B)
+				bgN++
+			}
+		}
+	}
+	if fgN == 0 || bgN == 0 {
+		base := avg(f, x, y, x+2, y+4)
+		return ' ', base, base
+	}
+	return 0x2800 + mask,
+		render.RGB{R: uint8(fgR / fgN), G: uint8(fgG / fgN), B: uint8(fgB / fgN)},
+		render.RGB{R: uint8(bgR / bgN), G: uint8(bgG / bgN), B: uint8(bgB / bgN)}
+}
+
 func Encode(f *render.Frame, screen *terminal.Screen, x0, y0 int, mode ViewMode) {
 	if f == nil {
 		return
@@ -77,32 +131,7 @@ func Encode(f *render.Frame, screen *terminal.Screen, x0, y0 int, mode ViewMode)
 				fg = top
 				bgCell = bottom
 			case Braille:
-				// Unicode braille maps a 2x4 pixel mask to one cell.
-				bits := [2][4]uint{{0, 1, 2, 6}, {3, 4, 5, 7}}
-				var mask rune
-				var sumR, sumG, sumB, n int
-				base := avg(f, x, y, x+2, y+4)
-				for xx := 0; xx < 2; xx++ {
-					for yy := 0; yy < 4; yy++ {
-						c := f.At(x+xx, y+yy)
-						if light(c) > 37 || (light(c) > 28 && light(c) > light(base)*1.5) {
-							mask |= 1 << bits[xx][yy]
-							sumR += int(c.R)
-							sumG += int(c.G)
-							sumB += int(c.B)
-							n++
-						}
-					}
-				}
-				if n == 0 {
-					ch = ' '
-					fg = base
-					bgCell = base
-				} else {
-					ch = 0x2800 + mask
-					fg = render.RGB{R: uint8(sumR / n), G: uint8(sumG / n), B: uint8(sumB / n)}
-					bgCell = render.RGB{R: 4, G: 10, B: 19}
-				}
+				ch, fg, bgCell = encodeBrailleCell(f, x, y)
 			default:
 				a := avg(f, x, y, x+2, y+4)
 				lum := light(a)
