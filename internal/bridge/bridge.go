@@ -98,19 +98,36 @@ func (u *UI) Render(w,h int,snap sim.Snapshot,frame *render.Frame,mode cockpit.V
  for i,d:=range snap.Destinations {
   dx,dy:=u.screenPoint(d.Position,w,h)
   color:=render.RGB{R:d.Color[0],G:d.Color[1],B:d.Color[2]}
-  sr:=int(d.SafeRadius*u.Zoom)
-  if sr>0&&sr<3000 {for a:=0;a<64;a++ {theta:=float64(a)*math.Pi/32;plot(dx+int(float64(sr)*math.Cos(theta)),dy+int(float64(sr)*.5*math.Sin(theta)),'·',dim)}}
-  marker:='◆'
-  if i==u.Selected {marker='◉'}
-  plot(dx,dy,marker,color)
-  for j,r:=range []rune(d.Name) {plot(dx+2+j,dy,r,color)}
+  if d.AvoidRadius>0 {
+   sr:=int(d.AvoidRadius*u.Zoom)
+   if sr>0&&sr<3000 {
+    for step:=0;step<128;step++ {
+     theta:=2*math.Pi*float64(step)/128
+     plot(dx+int(float64(sr)*math.Cos(theta)),dy+int(float64(sr)*math.Sin(theta)),'·',violet)
+    }
+   }
+  } else if d.SafeRadius>0 {
+   sr:=int(d.SafeRadius*u.Zoom)
+   if sr>0&&sr<3000 {
+    for step:=0;step<80;step++ {
+     theta:=2*math.Pi*float64(step)/80
+     plot(dx+int(float64(sr)*math.Cos(theta)),dy+int(float64(sr)*math.Sin(theta)),'·',dim)
+    }
+   }
+  }
+  plot(dx,dy,'◆',color)
+  label:=d.Name
+  if i==u.Selected {
+   plot(dx-1,dy,'[',amber)
+   plot(dx+1,dy,']',amber)
+   label="["+d.Name+"]"
+  }
+  for j,r:=range []rune(label) {plot(dx+3+j,dy,r,color)}
  }
  // Render the editable spline or the finalized course.
  route:=u.Route
- if u.PathMode&&!u.Finalized&&u.Selected>=0&&u.Selected<len(snap.Destinations) {
-  controls:=append([]sim.Vec2{snap.Ship.Position},u.Waypoints...)
-  controls=append(controls,snap.Destinations[u.Selected].Position)
-  route=sim.CatmullRom(controls,12)
+ if u.PathMode&&!snap.Flight.Active {
+  route=sim.BuildSectorRoute(snap.Ship.Position,u.Waypoints,u.Selected,snap.Destinations)
  }
  for i:=1;i<len(route);i++ {
   a,b:=u.screenPoint(route[i-1],w,h)
@@ -124,10 +141,10 @@ func (u *UI) Render(w,h int,snap sim.Snapshot,frame *render.Frame,mode cockpit.V
   plot(px+1,py,rune('1'+i%9),amber)
  }
  sx,sy:=u.screenPoint(snap.Ship.Position,w,h);plot(sx,sy,'▲',mint)
- info:="CLICK A DESTINATION TO INSPECT"
+ info:="NO PLANET TARGETED  /  FREE ROUTE"
  if u.Selected>=0&&u.Selected<len(snap.Destinations) {
   d:=snap.Destinations[u.Selected]
-  info=fmt.Sprintf("%s  /  RANGE %.0f  /  SAFE RADIUS %.0f",d.Name,d.Position.Sub(snap.Ship.Position).Len(),d.SafeRadius)
+  info=fmt.Sprintf("TARGET [%s]  /  RANGE %.0f  /  EXCLUSION %.0f",d.Name,d.Position.Sub(snap.Ship.Position).Len(),d.AvoidRadius)
  }
  text(s,2,h-6,info,ink)
  modeTabs:="[ VIEW ]    [ PATH ]    [ CLEAR ]"
@@ -135,7 +152,7 @@ func (u *UI) Render(w,h int,snap sim.Snapshot,frame *render.Frame,mode cockpit.V
  if u.PathMode {
   text(s,36,h-5,"[ UNDO ]    [ FINALIZE ]",amber)
   if snap.Flight.Active {text(s,65,h-5,"[ STOP ]",amber)}
-  text(s,2,h-4,"PATH: LEFT-DRAG PAN / DOUBLE-LEFT OR RIGHT ADD / DRAG POINT MOVE / DOUBLE OR RIGHT REMOVE",violet)
+  text(s,2,h-4,"PATH: ADD POINTS ANYWHERE / CLICK PLANET TO TARGET / DOUBLE-LEFT OR RIGHT ADD/REMOVE",violet)
  } else if u.Finalized||snap.Flight.Active {
   if snap.Flight.Active {text(s,36,h-5,"[ STOP ]  /  AUTOPILOT ACTIVE",amber)} else if snap.Flight.Arrived {text(s,36,h-5,"ARRIVED",mint)} else {text(s,36,h-5,"[ LAUNCH ]",mint)}
  }
