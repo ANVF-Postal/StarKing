@@ -207,9 +207,14 @@ func generateHazardRocks(regions []HazardRegion) []Asteroid {
 }
 
 func (w *World) Snapshot() Snapshot {
+	hazards:=make([]HazardRegion,len(w.Hazards))
+	for i,h:=range w.Hazards {
+		h.Materials=append([]RockMaterial(nil),h.Materials...)
+		hazards[i]=h
+	}
 	density := w.Cloud.DensityAt(w.Ship.Position)
 	return Snapshot{
-		Ship: w.Ship, Cloud: w.Cloud, Destinations: append([]Destination(nil), w.Destinations...), Navigation:w.Navigation(), Hazards:append([]HazardRegion(nil),w.Hazards...), Asteroids: append([]Asteroid(nil), w.Asteroids...),
+		Ship: w.Ship, Cloud: w.Cloud, Destinations: append([]Destination(nil), w.Destinations...), Navigation:w.Navigation(), Hazards:hazards, Asteroids: append([]Asteroid(nil), w.Asteroids...),
 		Time: w.Time, Paused: w.Paused, CloudDensity: density,
 		SensorQuality: clamp(1-.8*density, .18, 1),
 	}
