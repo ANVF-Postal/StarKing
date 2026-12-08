@@ -91,6 +91,7 @@ type World struct {
 }
 
 type Snapshot struct {
+ Flight FlightPlan
 	Ship                        Ship
 	Asteroids                   []Asteroid
 	Cloud                       Cloud
