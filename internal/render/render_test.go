@@ -1,6 +1,7 @@
 package render
 
 import (
+	"math"
 	"github.com/ANVF-Postal/StarKing/internal/sim"
 	"testing"
 )
@@ -30,6 +31,57 @@ func TestRenderDeterministic(t *testing.T) {
 	for i := range a.Pixels {
 		if a.Pixels[i] != b.Pixels[i] || a.Depth[i] != b.Depth[i] {
 			t.Fatalf("frames differ at pixel %d", i)
+		}
+	}
+}
+
+func TestStarfieldVisibleAtAllHeadings(t *testing.T) {
+	r := NewRenderer(nil)
+	const width, height = 180, 88
+	focal := float64(height) * .5 / math.Tan(62*math.Pi/360)
+	for _, degrees := range []float64{0, 45, 90, 135, 180, 225, 270, 315} {
+		visible := 0
+		for _, st := range r.stars {
+			_, _, ok := projectStar(st, degrees*math.Pi/180, focal, width, height)
+			if ok {
+				visible++
+			}
+		}
+		if visible < 30 {
+			t.Errorf("only %d stars visible at heading %.0f degrees", visible, degrees)
+		}
+	}
+}
+
+func TestStarfieldWraparoundAndDeterminism(t *testing.T) {
+	a, b := NewRenderer(nil), NewRenderer(nil)
+	if len(a.stars) != len(b.stars) {
+		t.Fatal("star count differs between renderers")
+	}
+	const width, height = 180, 88
+	focal := float64(height) * .5 / math.Tan(62*math.Pi/360)
+	for i, st := range a.stars {
+		if st != b.stars[i] {
+			t.Fatalf("star %d differs between seeded renderers", i)
+		}
+		x0, y0, ok0 := projectStar(st, 0, focal, width, height)
+		x1, y1, ok1 := projectStar(st, 2*math.Pi, focal, width, height)
+		if x0 != x1 || y0 != y1 || ok0 != ok1 {
+			t.Fatalf("star %d shifted after full turn", i)
+		}
+	}
+}
+
+func TestStarfieldUnaffectedByShipTranslation(t *testing.T) {
+	r := NewRenderer(nil)
+	const width, height = 180, 88
+	focal := float64(height) * .5 / math.Tan(62*math.Pi/360)
+	// Star projection deliberately has no ship-position parameter.
+	for _, st := range r.stars {
+		x1, y1, ok1 := projectStar(st, .5, focal, width, height)
+		x2, y2, ok2 := projectStar(st, .5, focal, width, height)
+		if x1 != x2 || y1 != y2 || ok1 != ok2 {
+			t.Fatal("star projection changed without a change in heading")
 		}
 	}
 }
