@@ -63,6 +63,7 @@ func (u *UI) Click(x,y,w,h int,snap sim.Snapshot) bool {
   if x>=26&&x<=34 {
    u.Waypoints=nil
    u.Route=nil
+   u.History=nil
    u.Selected=-1
    u.Finalized=false
    u.ClearRequested=true
@@ -122,6 +123,7 @@ func (u *UI) SyncFlight(world *sim.World) {
  if u.LaunchRequested {
   u.LaunchRequested=false
   if u.Finalized {
+   u.History=nil
    u.refreshRoute(world.Snapshot())
    u.Finalized=true
    if world.SetFlightPlan(u.Route) {world.LaunchFlight()}
@@ -130,6 +132,7 @@ func (u *UI) SyncFlight(world *sim.World) {
   return
  }
  if world.Flight.Active&&u.RouteRevision!=u.appliedRevision&&len(u.Route)>=2 {
+  u.rememberTraversed(world.Flight)
   if world.SetFlightPlan(u.Route) {world.LaunchFlight()}
   u.appliedRevision=u.RouteRevision
  }
