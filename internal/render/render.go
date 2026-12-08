@@ -338,7 +338,7 @@ func (r *Renderer) drawAsteroid(f *Frame, ship sim.Ship, a sim.Asteroid, focal f
 		x, z := v.x*cy+v.z*sy, -v.x*sy+v.z*cy
 		y := v.y*math.Cos(a.Rotation*.37) - z*math.Sin(a.Rotation*.37)
 		z = v.y*math.Sin(a.Rotation*.37) + z*math.Cos(a.Rotation*.37)
-		transformed[i] = v3{center.x + x*a.Radius, y * a.Radius, center.z + z*a.Radius}
+		transformed[i] = v3{center.x + x*a.Radius, center.y + y*a.Radius, center.z + z*a.Radius}
 	}
 	light := v3{-0.5, .75, -.9}.norm()
 	for fi, tri := range m.faces {
