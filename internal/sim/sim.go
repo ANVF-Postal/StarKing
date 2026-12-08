@@ -23,6 +23,20 @@ type Asteroid struct {
 	Radius, Rotation, Spin float64
 	Seed                   uint32
 }
+type Destination struct {
+	Name string
+	Position Vec2
+	Color [3]uint8
+	Radius float64
+}
+
+type Navigation struct {
+	Target int
+	Distance float64
+	Bearing float64
+	Arrival bool
+}
+
 type Cloud struct {
 	Center Vec2
 	Radius float64
@@ -32,6 +46,8 @@ type World struct {
 	Ship      Ship
 	Asteroids []Asteroid
 	Cloud     Cloud
+	Destinations []Destination
+	Target int
 	Time      float64
 	Paused    bool
 }
@@ -40,6 +56,8 @@ type Snapshot struct {
 	Ship                        Ship
 	Asteroids                   []Asteroid
 	Cloud                       Cloud
+	Destinations []Destination
+	Navigation Navigation
 	Time                        float64
 	Paused                      bool
 	CloudDensity, SensorQuality float64
@@ -53,6 +71,11 @@ func NewWorld() *World {
 			{ID: 3, Position: Vec2{-50, 180}, Radius: 14, Spin: .06, Seed: 3013},
 		},
 		Cloud: Cloud{Center: Vec2{30, 138}, Radius: 125, Seed: 819},
+		Destinations: []Destination{
+			{Name:"MERIDIAN EXCHANGE", Position:Vec2{X:100,Y:300}, Color:[3]uint8{238,176,86}, Radius:22},
+			{Name:"KESTREL OUTPOST", Position:Vec2{X:-230,Y:560}, Color:[3]uint8{91,207,186}, Radius:20},
+			{Name:"VERDANT", Position:Vec2{X:470,Y:1000}, Color:[3]uint8{109,205,99}, Radius:105},
+		},
 	}
 }
 
@@ -63,6 +86,18 @@ func (w *World) Turn(degrees float64) {
 	w.Ship.Heading = math.Remainder(w.Ship.Heading+degrees*math.Pi/180, 2*math.Pi)
 }
 func (w *World) ChangeThrottle(delta float64) { w.Ship.Throttle = clamp(w.Ship.Throttle+delta, 0, 1) }
+func (w *World) CycleTarget() {
+	if len(w.Destinations)>0 { w.Target=(w.Target+1)%len(w.Destinations) }
+}
+func (w *World) Navigation() Navigation {
+	if len(w.Destinations)==0 { return Navigation{} }
+	index:=w.Target%len(w.Destinations)
+	if index<0 { index=0 }
+	d:=w.Destinations[index]
+	delta:=d.Position.Sub(w.Ship.Position)
+	bearing:=math.Atan2(delta.X,delta.Y)
+	return Navigation{Target:index,Distance:delta.Len(),Bearing:bearing,Arrival:delta.Len()<=d.Radius+25}
+}
 func (w *World) CutThrottle()                 { w.Ship.Throttle = 0 }
 
 // Step is called with a fixed dt; it has no dependency on terminal frame rate.
@@ -86,7 +121,7 @@ func (w *World) Step(dt float64) {
 func (w *World) Snapshot() Snapshot {
 	density := w.Cloud.DensityAt(w.Ship.Position)
 	return Snapshot{
-		Ship: w.Ship, Cloud: w.Cloud, Asteroids: append([]Asteroid(nil), w.Asteroids...),
+		Ship: w.Ship, Cloud: w.Cloud, Destinations: append([]Destination(nil), w.Destinations...), Navigation:w.Navigation(), Asteroids: append([]Asteroid(nil), w.Asteroids...),
 		Time: w.Time, Paused: w.Paused, CloudDensity: density,
 		SensorQuality: clamp(1-.8*density, .18, 1),
 	}
