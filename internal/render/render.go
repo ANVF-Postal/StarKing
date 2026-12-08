@@ -271,7 +271,7 @@ func (r *Renderer) drawPlanet(f *Frame,ship sim.Ship,d sim.Destination,focal flo
    diffuse:=math.Max(0,normal.dot(light))
    illumination:=clamp(.17+.85*diffuse,.13,1)
    // Thin luminous limb helps very large planets read as volumetric.
-   silhouette:=math.Pow(math.Max(0,1--normal.dot(ray)),1.6)
+   silhouette:=math.Pow(math.Max(0,1+normal.dot(ray)),1.6)
    illumination=clamp(illumination+silhouette*.07,0,1)
    f.Pixels[index]=RGB{
     R:uint8(clamp(float64(d.Color[0])*illumination*land,0,255)),
