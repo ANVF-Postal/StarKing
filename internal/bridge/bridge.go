@@ -64,7 +64,7 @@ func (u *UI) Render(w,h int,snap sim.Snapshot,frame *render.Frame,mode cockpit.V
  // Grid lines stay inside the chart.
  for gx:=x+4;gx<x+cw;gx+=8 {for gy:=y;gy<y+ch;gy+=2{s.Put(gx,gy,'·',dim,bg)}}
  for gy:=y+4;gy<y+ch;gy+=5 {for gx:=x;gx<x+cw;gx+=4{s.Put(gx,gy,'·',dim,bg)}}
- plot:=func(px,py int,ch rune,c render.RGB){if px>=x&&px<x+cw&&py>=y&&py<y+ch{s.Put(px,py,ch,c,bg)}}
+ plot:=func(px,py int,glyph rune,c render.RGB){if px>=x&&px<x+cw&&py>=y&&py<y+ch{s.Put(px,py,glyph,c,bg)}}
  for _,haz:=range snap.Hazards {
   hx,hy:=u.screenPoint(haz.Center,w,h)
   radius:=int(haz.Radius*u.Zoom)
