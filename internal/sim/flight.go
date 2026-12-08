@@ -36,6 +36,8 @@ func (w *World) CancelFlight() {
  w.Flight.Active=false
  w.Flight.Speed=0
  w.Ship.Throttle=0
+ w.Ship.Velocity=Vec2{}
+ w.Ship.YawRate=0
 }
 
 // pointOnCourse evaluates the sampled spline using arc length. The ship
