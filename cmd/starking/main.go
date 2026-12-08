@@ -21,6 +21,7 @@ import (
 func main() {
 	fps := flag.Int("fps", 15, "maximum window frames per second (1..40)")
 	modeOpt := flag.String("mode", "half", "window encoder: half, braille, ascii")
+ voxelOpt:=flag.Bool("voxels",true,"render voxel asteroids (false uses original polygon meshes)")
 	colorOpt := flag.String("color", "true", "ANSI color: true, 256")
 	snapshot := flag.Bool("snapshot", false, "print one ASCII scene without terminal control codes and exit")
 	flag.Parse()
@@ -52,6 +53,7 @@ func main() {
 	}
 	world := sim.NewWorld()
 	renderer := render.NewRenderer(world.Asteroids)
+ renderer.VoxelMode=*voxelOpt
 	if *snapshot {
 		printSnapshot(world, renderer)
 		return
@@ -181,7 +183,11 @@ func run(world *sim.World, renderer *render.Renderer, view cockpit.ViewMode, col
 				message = "NAV TARGET: "+world.Destinations[world.Target].Name
 			}
 			lastArrival = -1
-		case 'm', 'M':
+		case 'v', 'V':
+   renderer.VoxelMode=!renderer.VoxelMode
+   writer.Invalidate()
+   message="ASTEROID GEOMETRY TOGGLED"
+  case 'm', 'M':
 			view = view.Next()
 			message = "VIEW ENCODER CHANGED"
 			writer.Invalidate()
