@@ -116,7 +116,8 @@ func run(world *sim.World, renderer *render.Renderer, view cockpit.ViewMode, col
 	lastDraw := time.Time{}
 	accumulator := 0.0
 	lastBytes := 0
-	message := "INITIALIZED"
+	message := "NAVIGATION SYSTEM ONLINE"
+	lastArrival := -1
 	dirty := true
 	escapeState := 0
 	var lastDisplayFPS float64
@@ -190,6 +191,12 @@ func run(world *sim.World, renderer *render.Renderer, view cockpit.ViewMode, col
 		case 'x', 'X':
 			world.CutThrottle()
 			message = "THROTTLE CUT"
+		case 'n', 'N':
+			world.CycleTarget()
+			if len(world.Destinations)>0 {
+				message = "NAV TARGET: "+world.Destinations[world.Target].Name
+			}
+			lastArrival = -1
 		case 'm', 'M':
 			view = view.Next()
 			message = "VIEW ENCODER CHANGED"
@@ -212,6 +219,7 @@ func run(world *sim.World, renderer *render.Renderer, view cockpit.ViewMode, col
 		case 'r', 'R':
 			*world = *sim.NewWorld()
 			message = "SCENARIO RESET"
+			lastArrival = -1
 			writer.Invalidate()
 		default:
 			return false
@@ -259,6 +267,16 @@ func run(world *sim.World, renderer *render.Renderer, view cockpit.ViewMode, col
 			}
 			target := float64(fps)
 			current := world.Snapshot()
+			if len(current.Destinations)>0 {
+				nav:=current.Navigation
+				if nav.Arrival && lastArrival!=nav.Target {
+					message="ARRIVED: "+current.Destinations[nav.Target].Name
+					lastArrival=nav.Target
+					dirty=true
+				} else if !nav.Arrival && lastArrival==nav.Target {
+					lastArrival=-1
+				}
+			}
 			if current.Ship.Throttle == 0 && current.Ship.Velocity.Len() < .08 {
 				target = math.Min(target, 4)
 			}
