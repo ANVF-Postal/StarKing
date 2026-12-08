@@ -9,10 +9,22 @@ type FlightPlan struct {
  Next int
  Active bool
  Arrived bool
+ Distance float64 // cumulative distance traveled along the sampled spline
+ Speed float64 // cruise speed along the spline (world units/second)
 }
+
+const railCruiseSpeed = 40.0
+const railAcceleration = 10.0
+
 func (w *World) SetFlightPlan(points []Vec2) bool {
  if len(points)<2 {return false}
- w.Flight=FlightPlan{Points:append([]Vec2(nil),points...),Next:1}
+ // A replan begins at the ship's actual current position. This avoids
+ // teleportation when the navigator edits a course during travel.
+ course:=append([]Vec2(nil),points...)
+ course[0]=w.Ship.Position
+ speed:=0.0
+ if w.Flight.Active {speed=w.Flight.Speed}
+ w.Flight=FlightPlan{Points:course,Next:1,Speed:speed}
  return true
 }
 func (w *World) LaunchFlight() bool {
@@ -20,100 +32,81 @@ func (w *World) LaunchFlight() bool {
  w.Flight.Active=true
  return true
 }
-func (w *World) CancelFlight(){w.Flight.Active=false;w.Ship.Throttle=0}
-// sampleCourse follows distance along the physical world-space curve, rather
-// than pointing at one map sample and abruptly switching to the next.
-func (w *World) sampleCourse(lookAhead float64) (Vec2, float64) {
- points := w.Flight.Points
- if len(points)<2 {return w.Ship.Position,0}
- // Find the closest position on any remaining segment. Progress can advance,
- // never jump backwards to a previously passed point.
- first := w.Flight.Next-1
- if first<0 {first=0}
- if first>=len(points)-1 {first=len(points)-2}
- bestSeg,bestT,bestDistance:=first,0.0,math.MaxFloat64
- for i:=first;i<len(points)-1;i++ {
-  segment:=points[i+1].Sub(points[i])
-  lengthSquared:=segment.X*segment.X+segment.Y*segment.Y
-  if lengthSquared<1e-8 {continue}
-  relative:=w.Ship.Position.Sub(points[i])
-  t:=clamp((relative.X*segment.X+relative.Y*segment.Y)/lengthSquared,0,1)
-  projected:=points[i].Add(segment.Scale(t))
-  distance:=projected.Sub(w.Ship.Position).Len()
-  if distance<bestDistance {bestDistance=distance;bestSeg=i;bestT=t}
- }
- w.Flight.Next=bestSeg+1
- segment:=points[bestSeg+1].Sub(points[bestSeg])
- remaining:=segment.Len()*(1-bestT)
- if remaining>=lookAhead&&segment.Len()>0 {
-  return points[bestSeg].Add(segment.Scale(bestT+lookAhead/segment.Len())), bestDistance
- }
- lookAhead-=remaining
- for i:=bestSeg+1;i<len(points)-1;i++ {
-  segment=points[i+1].Sub(points[i])
-  length:=segment.Len()
-  if length>=lookAhead&&length>0 {
-   return points[i].Add(segment.Scale(lookAhead/length)),bestDistance
-  }
-  lookAhead-=length
- }
- return points[len(points)-1],bestDistance
+func (w *World) CancelFlight() {
+ w.Flight.Active=false
+ w.Flight.Speed=0
+ w.Ship.Throttle=0
 }
 
-// steerToward is a damped yaw controller: rate and angular acceleration are
-// bounded, including at the seam between spline samples and during braking.
-func (w *World) steerToward(desired,dt float64) float64 {
- errorAngle:=math.Remainder(desired-w.Ship.Heading,2*math.Pi)
- targetRate:=clamp(errorAngle*1.4,-.48,.48)
- w.Ship.YawRate+=clamp(targetRate-w.Ship.YawRate,-.85*dt,.85*dt)
- w.Ship.Heading=math.Remainder(w.Ship.Heading+w.Ship.YawRate*dt,2*math.Pi)
- return errorAngle
+// pointOnCourse evaluates the sampled spline using arc length. The ship
+// position comes directly from this curve: no waypoint-chasing, drag, or
+// corrective acceleration can cause it to drift away from the plotted line.
+func pointOnCourse(points []Vec2, distance float64) (Vec2,int) {
+ if len(points)==0{return Vec2{},0}
+ if len(points)==1{return points[0],0}
+ if distance<=0{return points[0],1}
+ for i:=1;i<len(points);i++ {
+  segment:=points[i].Sub(points[i-1])
+  length:=segment.Len()
+  if length==0 {continue}
+  if distance<=length {
+   return points[i-1].Add(segment.Scale(distance/length)),i
+  }
+  distance-=length
+ }
+ return points[len(points)-1],len(points)-1
 }
+
+func courseLength(points []Vec2) float64 {
+ distance:=0.0
+ for i:=1;i<len(points);i++ {distance+=points[i].Sub(points[i-1]).Len()}
+ return distance
+}
+
 func (w *World) autopilot(dt float64) {
- if !w.Flight.Active||len(w.Flight.Points)<2 {return}
- destination:=w.Flight.Points[len(w.Flight.Points)-1]
- delta:=destination.Sub(w.Ship.Position)
- distance:=delta.Len()
- speed:=w.Ship.Velocity.Len()
- if distance<25&&speed<2 {
-  w.Flight.Active=false
-  w.Flight.Arrived=true
+ if !w.Flight.Active||len(w.Flight.Points)<2{return}
+ route:=w.Flight.Points
+ total:=courseLength(route)
+ if total<1e-8 {
+  w.Ship.Position=route[len(route)-1]
+  w.Ship.Velocity=Vec2{}
   w.Ship.Throttle=0
   w.Ship.YawRate=0
+  w.Flight.Active=false
+  w.Flight.Arrived=true
   return
  }
- lookAhead:=clamp(35+speed*2.0,35,160)
- aim,crossTrack:=w.sampleCourse(lookAhead)
- direction:=aim.Sub(w.Ship.Position)
- // No chase of individual rasterized chart cells or densely sampled knots.
- // Curve-following lookahead changes continuously as the vessel moves.
- desired:=math.Atan2(direction.X,direction.Y)
- brakeDistance:=speed*speed/(2*6.5)+55
- braking:=distance<brakeDistance
- if braking&&speed>.35 {
-  // Choose ONE steering target per tick, instead of the old double-turn.
-  desired=math.Atan2(-w.Ship.Velocity.X,-w.Ship.Velocity.Y)
- }
- errorAngle:=w.steerToward(desired,dt)
- switch {
- case braking:
-  if speed<.35 {
-   w.Ship.Throttle=0
-  }else if math.Abs(errorAngle)<.28 {
-   w.Ship.Throttle=.85
-  }else {
-   w.Ship.Throttle=0
-  }
- case speed>46:
-  // Coast rather than continuously accelerating without a speed budget.
+ oldHeading:=w.Ship.Heading
+ oldPosition:=w.Ship.Position
+ // Speed changes smoothly but is not limited by imagined braking forces.
+ // In this simplified rail model the ship stops exactly at the station.
+ w.Flight.Speed=math.Min(railCruiseSpeed,w.Flight.Speed+railAcceleration*dt)
+ nextDistance:=math.Min(total,w.Flight.Distance+w.Flight.Speed*dt)
+ newPosition,nextIndex:=pointOnCourse(route,nextDistance)
+ w.Flight.Distance=nextDistance
+ w.Flight.Next=nextIndex
+ w.Ship.Position=newPosition
+ if nextDistance>=total {
+  w.Ship.Velocity=Vec2{}
   w.Ship.Throttle=0
- case math.Abs(errorAngle)>.65:
-  w.Ship.Throttle=.1
- case crossTrack>100:
-  w.Ship.Throttle=.35
- default:
-  w.Ship.Throttle=.6
+  w.Ship.YawRate=0
+  w.Flight.Speed=0
+  w.Flight.Active=false
+  w.Flight.Arrived=true
+  return
  }
+ // Face the continuous forward tangent, not the next individual polyline
+ // vertex. A symmetric sample suppresses tiny polygon-junction jitters.
+ tangentSpan:=math.Min(5.0,math.Max(0.5,w.Flight.Speed*.12))
+ behind,_:=pointOnCourse(route,math.Max(0,nextDistance-tangentSpan))
+ ahead,_:=pointOnCourse(route,math.Min(total,nextDistance+tangentSpan))
+ forward:=ahead.Sub(behind)
+ if forward.Len()>1e-9 {
+  w.Ship.Heading=math.Atan2(forward.X,forward.Y)
+ }
+ w.Ship.YawRate=math.Remainder(w.Ship.Heading-oldHeading,2*math.Pi)/dt
+ w.Ship.Velocity=newPosition.Sub(oldPosition).Scale(1/dt)
+ w.Ship.Throttle=w.Flight.Speed/railCruiseSpeed
 }
 func CatmullRom(points []Vec2,steps int) []Vec2 {
  if len(points)<2{return nil}
