@@ -5,6 +5,17 @@ import "math"
 
 type Vec2 struct{ X, Y float64 }
 
+// Vec3 uses X/Y for the navigational chart and Z for height above/below
+// the flight sheet. World objects may occupy any Z even while the ship
+// follows a two-dimensional course.
+type Vec3 struct { X,Y,Z float64 }
+
+func (p Vec3) XY() Vec2 { return Vec2{X:p.X,Y:p.Y} }
+func (p Vec3) Add(q Vec3) Vec3 { return Vec3{X:p.X+q.X,Y:p.Y+q.Y,Z:p.Z+q.Z} }
+func (p Vec3) Sub(q Vec3) Vec3 { return Vec3{X:p.X-q.X,Y:p.Y-q.Y,Z:p.Z-q.Z} }
+func (p Vec3) Len() float64 { return math.Sqrt(p.X*p.X+p.Y*p.Y+p.Z*p.Z) }
+
+
 func (v Vec2) Add(w Vec2) Vec2      { return Vec2{v.X + w.X, v.Y + w.Y} }
 func (v Vec2) Sub(w Vec2) Vec2      { return Vec2{v.X - w.X, v.Y - w.Y} }
 func (v Vec2) Scale(s float64) Vec2 { return Vec2{v.X * s, v.Y * s} }
@@ -28,6 +39,16 @@ const (
 	RockCharcoal
 	RockIce
 )
+
+// WorldPosition is the asteroid's true 3D position. The 2D chart footprint
+// and elevation are stored separately until free-flight gains a Z axis.
+func (a Asteroid) WorldPosition() Vec3 {
+ return Vec3{X:a.Position.X,Y:a.Position.Y,Z:a.Altitude}
+}
+
+func (s Ship) WorldPosition() Vec3 {
+ return Vec3{X:s.Position.X,Y:s.Position.Y,Z:0}
+}
 
 type Asteroid struct {
 	ID                     int
@@ -249,13 +270,15 @@ func (w *World) ExportChart(source string) SectorChart {
 // generateHazardRocks places bodies throughout a thick, irregular volume.
 // The navigation chart only records X/Y; elevation affects the perspective
 // view, allowing rocks to appear above, below and alongside the ship.
+// generateHazardRocks builds an honest three-dimensional field: small
+// gravel and full-size boulders are independently distributed in height.
+// Each belt includes several large, elevated landmarks that remain readable
+// while traversing the field rather than reducing to distant pinpricks.
 func generateHazardRocks(regions []HazardRegion) []Asteroid {
  var rocks []Asteroid
  id:=100
  for regionIndex,h:=range regions {
   if h.Kind==HazardGas||len(h.Materials)==0 {continue}
-  // Dense fields get more bodies. Each region has its own radius and
-  // material mix, and can later receive separate size distributions.
   count:=int(20+70*h.Density)
   for i:=0;i<count;i++ {
    seed:=uint32((regionIndex+1)*7919+i*1013)
@@ -264,19 +287,37 @@ func generateHazardRocks(regions []HazardRegion) []Asteroid {
    pos:=h.Center.Add(Vec2{X:math.Sin(angle)*radial,Y:math.Cos(angle)*radial})
    material:=h.Materials[int(hash(int64(i+71),int64(regionIndex),seed)*float64(len(h.Materials)))%len(h.Materials)]
    tint:=.84+.32*hash(int64(i+113),int64(regionIndex),seed)
-   // Broad altitude distribution: deliberately NOT concentrated in a thin
-   // central sheet. Sizable overhangs make near/far parallax obvious.
    height:=h.Radius*.95*(2*hash(int64(i+191),int64(regionIndex),seed)-1)
-   // Smaller gravel dominates, with occasional striking large boulders.
    sizeRoll:=hash(int64(i+151),int64(regionIndex),seed)
    size:=3+15*sizeRoll*sizeRoll
-   if hash(int64(i+227),int64(regionIndex),seed)>.89 {
-    size=20+22*hash(int64(i+269),int64(regionIndex),seed)
+   if hash(int64(i+227),int64(regionIndex),seed)>.78 {
+    size=22+38*hash(int64(i+269),int64(regionIndex),seed)
    }
    rocks=append(rocks,Asteroid{
     ID:id,Position:pos,Altitude:height,Radius:size,
     Spin:(hash(int64(i+173),int64(regionIndex),seed)-.5)*.16,
     Seed:seed,Material:material,Tint:tint,
+   })
+   id++
+  }
+  // Strong silhouette anchors: large real meshes above and below the
+  // centerline in the navigable interior of EVERY physical debris field.
+  // Place them close enough to an approaching vessel to subtend many
+  // pixels; sprinkling tiny rocks at altitude does not convey volume.
+  for i:=0;i<12;i++ {
+   seed:=uint32(0x71a1+regionIndex*411+i*193)
+   angle:=2*math.Pi*hash(int64(i+501),int64(regionIndex),seed)
+   radial:=h.Radius*(.12+.55*hash(int64(i+503),int64(regionIndex),seed))
+   pos:=h.Center.Add(Vec2{X:radial*math.Cos(angle),Y:radial*math.Sin(angle)})
+   sign:=1.0
+   if i%2==1 {sign=-1}
+   altitude:=sign*(35+.27*h.Radius*hash(int64(i+509),int64(regionIndex),seed))
+   radius:=27+33*hash(int64(i+511),int64(regionIndex),seed)
+   rocks=append(rocks,Asteroid{
+    ID:id,Position:pos,Altitude:altitude,Radius:radius,
+    Seed:seed,Material:h.Materials[i%len(h.Materials)],
+    Spin:(hash(int64(i+513),int64(regionIndex),seed)-.5)*.12,
+    Tint:.86+.28*hash(int64(i+517),int64(regionIndex),seed),
    })
    id++
   }
