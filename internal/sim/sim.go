@@ -34,6 +34,7 @@ type Asteroid struct {
 	Position               Vec2
 	Radius, Rotation, Spin float64
 	Seed                   uint32
+ Altitude float64 // visual elevation above or below the navigation plane
 	Material RockMaterial
 	Tint float64 // deterministic per-body variation in albedo
 }
@@ -43,6 +44,8 @@ type Destination struct {
 	Color [3]uint8
 	Radius float64
 	SafeRadius float64 // defended perimeter; zero for unprotected destinations
+ AvoidRadius float64 // no-fly clearance for navigation routing; zero for stations
+ LandingRadius float64 // planetary approach distance when deliberately targeted
 }
 
 type Navigation struct {
@@ -107,15 +110,15 @@ type Snapshot struct {
 func NewWorld() *World {
 	w := &World{
 		Asteroids: []Asteroid{
-			{ID: 1, Position: Vec2{-8, 77}, Radius: 11, Spin: .11, Seed: 1001, Material: RockClay, Tint:.94},
-			{ID: 2, Position: Vec2{34, 145}, Radius: 17, Spin: -.075, Seed: 4401, Material: RockBrown, Tint:1.07},
-			{ID: 3, Position: Vec2{-50, 180}, Radius: 14, Spin: .06, Seed: 3013, Material: RockCharcoal, Tint:.88},
+			{ID: 1, Position: Vec2{-8, 77}, Radius: 11, Spin: .11, Seed: 1001, Material: RockClay, Tint:.94, Altitude:-15},
+			{ID: 2, Position: Vec2{34, 145}, Radius: 17, Spin: -.075, Seed: 4401, Material: RockBrown, Tint:1.07, Altitude:24},
+			{ID: 3, Position: Vec2{-50, 180}, Radius: 14, Spin: .06, Seed: 3013, Material: RockCharcoal, Tint:.88, Altitude:-34},
 		},
 		Cloud: Cloud{Center: Vec2{30, 138}, Radius: 125, Seed: 819},
 		Destinations: []Destination{
 			{Name:"MERIDIAN EXCHANGE", Position:Vec2{X:0,Y:0}, Color:[3]uint8{231,187,104}, Radius:22, SafeRadius:145},
 			{Name:"KESTREL OUTPOST", Position:Vec2{X:-950,Y:2100}, Color:[3]uint8{104,200,172}, Radius:20, SafeRadius:125},
-			{Name:"VERDANT", Position:Vec2{X:1750,Y:3800}, Color:[3]uint8{120,199,91}, Radius:105, SafeRadius:350},
+			{Name:"VERDANT", Position:Vec2{X:1750,Y:3800}, Color:[3]uint8{120,199,91}, Radius:240, SafeRadius:520, AvoidRadius:550, LandingRadius:350},
 		},
 	}
 	w.Hazards=[]HazardRegion{
@@ -208,7 +211,7 @@ func generateHazardRocks(regions []HazardRegion) []Asteroid {
 			pos:=h.Center.Add(Vec2{math.Sin(angle)*radius,math.Cos(angle)*radius})
 			material:=h.Materials[int(hash(int64(i+71),int64(regionIndex),seed)*float64(len(h.Materials)))%len(h.Materials)]
 			tint:=.84+.32*hash(int64(i+113),int64(regionIndex),seed)
-			rocks=append(rocks,Asteroid{ID:id,Position:pos,Radius:3+11*hash(int64(i+151),int64(regionIndex),seed),Spin:(hash(int64(i+173),int64(regionIndex),seed)-.5)*.16,Seed:seed,Material:material,Tint:tint})
+			rocks=append(rocks,Asteroid{ID:id,Position:pos,Radius:3+11*hash(int64(i+151),int64(regionIndex),seed),Spin:(hash(int64(i+173),int64(regionIndex),seed)-.5)*.16,Seed:seed,Material:material,Tint:tint,Altitude:(hash(int64(i+191),int64(regionIndex),seed)-.5)*h.Radius*.55})
 			id++
 		}
 	}
