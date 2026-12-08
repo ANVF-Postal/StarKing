@@ -1,0 +1,37 @@
+# Sector foundation — provisional design
+
+This branch establishes the world and visual language **before** a dedicated Navigation workstation is designed.
+
+## World model
+
+Star King uses static destination coordinates in a large, continuous 2D navigation plane. The forward camera projects nearby objects into 3D. There are no simulated orbits, eclipses or relativity.
+
+- **Meridian Exchange** — (0, 0), starting harbor, protected radius 145 world units.
+- **Kestrel Outpost** — (-950, 2100), frontier trading station, protected radius 125.
+- **Verdant** — (1750, 3800), inhabited green world, protected radius 350.
+
+These coordinates, names and distances are provisional. Security radii define geographic protection; **they do not yet spawn patrols, suppress combat, or enforce docking rules**. The first voyage is intentionally long; current manual controls are temporary until route-based autopilot exists.
+
+Asteroids and the gas cloud remain near the origin as a local visual test field. Later, the sector will contain multiple charted hazard fields and dynamically changing traffic.
+
+## Visual language
+
+Universe: nearly achromatic charcoal, warm grey stars, neutral stone asteroids, restrained violet-grey gas. Bright colors belong to notable worlds, stations, signals and discoveries.
+
+Instruments: warm-neutral text and panels, restrained mint and amber signals. The palette is temporary and should evolve through player tests. Color does not imply hostility or faction identity.
+
+## Next: Navigation role (design before implementation)
+
+- Large sector chart with fixed destinations and known static features.
+- Separately timestamped chart intelligence, updated at stations and cooperative merchant vessels.
+- Environmental scanner overlay for local hazards; separate from Radar's fine-detail contact investigation.
+- Editable route waypoints/splines, course-risk and fuel estimates.
+- Real-time travel with burns for acceleration, corrections and deceleration; coasting consumes no maneuvering fuel.
+- Timewarp postponed until interruptions and warnings are safe to handle.
+- Distant merchants persist through coarse-grained simulation, with detailed interactions only nearby.
+
+The existing N target-cycle overlay is a temporary debug aid, **not** the final Navigation UI.
+
+## Testing
+
+From the repository on Debian: `git fetch`, `git switch feature/sector-foundation`, `go test ./...`, `go run ./cmd/starking`. Press N to cycle destinations, M to compare braille/half-block/ASCII, C to compare RGB/256-color. Starting position is inside Meridian's protected zone. Expect distant targets to be hard to reach manually until autopilot is built.
