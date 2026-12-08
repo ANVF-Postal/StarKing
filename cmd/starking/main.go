@@ -117,13 +117,16 @@ func run(world *sim.World, renderer *render.Renderer, view cockpit.ViewMode, col
 	lastDraw := time.Time{}
 	accumulator := 0.0
 	lastBytes := 0
+ _ = lastBytes
 	message := "NAVIGATION SYSTEM ONLINE"
+ _ = message
 	lastArrival := -1
  station:=bridge.New()
  parser:=terminal.InputParser{}
 	dirty := true
 	
 	var lastDisplayFPS float64
+ _ = lastDisplayFPS
 	draw := func(now time.Time) {
 		vw, vh := cockpit.ViewSize(w, h)
   if station.Seat==bridge.Captain {vh=(h-14)*4;vw=(w-4)*2} else {vw,vh=0,0}
@@ -151,23 +154,6 @@ func run(world *sim.World, renderer *render.Renderer, view cockpit.ViewMode, col
 	}
 	draw(time.Now())
 	handle := func(b byte) bool {
-		switch b {
-			case 'A':
-				b = 'w'
-			case 'B':
-				b = 's'
-			case 'C':
-				b = 'd'
-			case 'D':
-				b = 'a'
-			default:
-				return false
-			}
-		}
-		if b == 27 {
-			escapeState = 1
-			return false
-		}
 		switch b {
 		case 'q', 'Q', 3, 4:
 			return true
