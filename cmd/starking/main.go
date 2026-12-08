@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/ANVF-Postal/StarKing/internal/cockpit"
+ "github.com/ANVF-Postal/StarKing/internal/bridge"
 	"github.com/ANVF-Postal/StarKing/internal/render"
 	"github.com/ANVF-Postal/StarKing/internal/sim"
 	"github.com/ANVF-Postal/StarKing/internal/terminal"
@@ -118,11 +119,14 @@ func run(world *sim.World, renderer *render.Renderer, view cockpit.ViewMode, col
 	lastBytes := 0
 	message := "NAVIGATION SYSTEM ONLINE"
 	lastArrival := -1
+ station:=bridge.New()
+ parser:=terminal.InputParser{}
 	dirty := true
-	escapeState := 0
+	
 	var lastDisplayFPS float64
 	draw := func(now time.Time) {
 		vw, vh := cockpit.ViewSize(w, h)
+  if station.Seat==bridge.Captain {vh=(h-14)*4;vw=(w-4)*2} else {vw,vh=0,0}
 		if vw > 0 && vh > 0 {
 			if frame == nil {
 				frame = render.NewFrame(vw, vh)
@@ -131,7 +135,7 @@ func run(world *sim.World, renderer *render.Renderer, view cockpit.ViewMode, col
 			}
 			renderer.Render(frame, world.Snapshot())
 		}
-		s := cockpit.Render(w, h, world.Snapshot(), frame, view, color, lastDisplayFPS, lastBytes, message)
+		s := station.Render(w,h,world.Snapshot(),frame,view)
 		n, err := writer.Flush(os.Stdout, s, color)
 		if err == nil {
 			lastBytes = n
@@ -147,16 +151,7 @@ func run(world *sim.World, renderer *render.Renderer, view cockpit.ViewMode, col
 	}
 	draw(time.Now())
 	handle := func(b byte) bool {
-		if escapeState == 1 {
-			escapeState = 0
-			if b == '[' {
-				escapeState = 2
-			}
-			return false
-		}
-		if escapeState == 2 {
-			escapeState = 0
-			switch b {
+		switch b {
 			case 'A':
 				b = 'w'
 			case 'B':
@@ -176,7 +171,10 @@ func run(world *sim.World, renderer *render.Renderer, view cockpit.ViewMode, col
 		switch b {
 		case 'q', 'Q', 3, 4:
 			return true
-		case 'a', 'A':
+		case '\t':
+   if station.Seat==bridge.Captain {station.Seat=bridge.Navigation}else{station.Seat=bridge.Captain}
+   writer.Invalidate()
+  case 'a', 'A':
 			world.Turn(-7)
 			message = "YAW PORT"
 		case 'd', 'D':
@@ -235,9 +233,11 @@ func run(world *sim.World, renderer *render.Renderer, view cockpit.ViewMode, col
 			if !ok {
 				return nil
 			}
-			if handle(b) {
-				return nil
-			}
+			if event,ready:=parser.Feed(b);ready {
+    if event.Mouse!=nil {
+     if station.Mouse(*event.Mouse,w,h,world.Snapshot()) {dirty=true;writer.Invalidate()}
+    } else if handle(event.Key) {return nil}
+   }
 		case <-resizeTick.C:
 			width, height, err := terminal.Size()
 			if err == nil && (width != w || height != h) {
