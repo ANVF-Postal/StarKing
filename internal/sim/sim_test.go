@@ -56,3 +56,17 @@ func TestPause(t *testing.T) {
 		t.Fatal("paused clock advanced")
 	}
 }
+
+func TestNavigationTargetsAndBearing(t *testing.T) {
+	w:=NewWorld()
+	if len(w.Destinations)!=3 {t.Fatalf("want 3 destinations, got %d",len(w.Destinations))}
+	for i,d:=range w.Destinations {
+		nav:=w.Navigation()
+		if nav.Target!=i {t.Fatalf("target index %d, want %d",nav.Target,i)}
+		if math.Abs(nav.Distance-d.Position.Sub(w.Ship.Position).Len())>1e-8 {t.Fatalf("wrong range for %s",d.Name)}
+		w.CycleTarget()
+	}
+	if w.Target!=0 {t.Fatal("target did not wrap")}
+	w.Ship.Position=w.Destinations[0].Position
+	if !w.Navigation().Arrival {t.Fatal("arrival not detected")}
+}
