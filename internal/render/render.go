@@ -182,6 +182,7 @@ func (r *Renderer) Render(f *Frame, s sim.Snapshot) {
 // drawDestination paints simple pixel-art beacons and a colored planet.
 // Destinations share the navigation plane and the same perspective as asteroids.
 func (r *Renderer) drawDestination(f *Frame, ship sim.Ship, d sim.Destination, focal float64) {
+ if d.AvoidRadius>0 {r.drawPlanet(f,ship,d,focal);return}
 	dx:=d.Position.X-ship.Position.X
 	dz:=d.Position.Y-ship.Position.Y
 	sn,cs:=math.Sin(ship.Heading),math.Cos(ship.Heading)
@@ -220,6 +221,66 @@ func (r *Renderer) drawDestination(f *Frame, ship sim.Ship, d sim.Destination, f
 			f.Pixels[i]=RGB{uint8(float64(color.R)*shade),uint8(float64(color.G)*shade),uint8(float64(color.B)*shade)}
 		}
 	}
+}
+
+// drawPlanet ray-traces a sphere in camera space. Unlike a billboarded disc,
+// its illuminated surface and depth respond naturally to viewpoint and scale.
+func (r *Renderer) drawPlanet(f *Frame,ship sim.Ship,d sim.Destination,focal float64) {
+ dx:=d.Position.X-ship.Position.X
+ dz:=d.Position.Y-ship.Position.Y
+ sn,cs:=math.Sin(ship.Heading),math.Cos(ship.Heading)
+ center:=v3{dx*cs-dz*sn,0,dx*sn+dz*cs}
+ radius:=d.Radius
+ if center.z < -radius||radius<=0 {return}
+ centerSquared:=center.dot(center)
+ // The apparent radius grows as the vessel approaches. At landing
+ // standoff the sphere can occupy the majority of the forward window.
+ bound:=float64(f.H)
+ if center.z>radius+1 {
+  bound=math.Min(float64(f.W),radius*focal/(center.z-radius))
+ }
+ px:=float64(f.W)/2
+ if center.z>1 {px+=center.x*focal/center.z}
+ py:=float64(f.H)/2
+ x0:=int(math.Max(0,math.Floor(px-bound-2)))
+ x1:=int(math.Min(float64(f.W-1),math.Ceil(px+bound+2)))
+ y0:=int(math.Max(0,math.Floor(py-bound-2)))
+ y1:=int(math.Min(float64(f.H-1),math.Ceil(py+bound+2)))
+ light:=v3{-0.44,0.43,-0.79}.norm()
+ for y:=y0;y<=y1;y++ {
+  for x:=x0;x<=x1;x++ {
+   ray:=v3{(float64(x)+.5-float64(f.W)/2)/focal,(float64(f.H)/2-float64(y)-.5)/focal,1}.norm()
+   along:=ray.dot(center)
+   disc:=along*along-(centerSquared-radius*radius)
+   if disc<0 {continue}
+   t:=along-math.Sqrt(disc)
+   if t<=1 {continue}
+   depth:=t*ray.z
+   index:=y*f.W+x
+   if depth>=f.Depth[index] {continue}
+   surface:=v3{ray.x*t-center.x,ray.y*t-center.y,ray.z*t-center.z}
+   normal:=v3{surface.x/radius,surface.y/radius,surface.z/radius}.norm()
+   latitude:=math.Asin(clamp(normal.y,-1,1))
+   longitude:=math.Atan2(normal.x,normal.z)
+   // Large-scale surface patches mapped to spherical coordinates.
+   geography:=math.Sin(latitude*10+math.Sin(longitude*5)*.8)+.53*math.Sin(longitude*12-latitude*7)
+   clouds:=math.Sin(longitude*22+latitude*25+math.Sin(longitude*8)*2)
+   land:=1.0
+   if geography>.27 {land=.55}
+   if clouds>.82 {land=math.Min(1,land+.18)}
+   diffuse:=math.Max(0,normal.dot(light))
+   illumination:=clamp(.17+.85*diffuse,.13,1)
+   // Thin luminous limb helps very large planets read as volumetric.
+   silhouette:=math.Pow(math.Max(0,1-normal.dot(ray.Scale(-1))),1.6)
+   illumination=clamp(illumination+silhouette*.07,0,1)
+   f.Pixels[index]=RGB{
+    R:uint8(clamp(float64(d.Color[0])*illumination*land,0,255)),
+    G:uint8(clamp(float64(d.Color[1])*illumination*land,0,255)),
+    B:uint8(clamp(float64(d.Color[2])*illumination*land,0,255)),
+   }
+   f.Depth[index]=depth
+  }
+ }
 }
 
 // asteroidAlbedo gives each rock material a recognizable, restrained hue.
