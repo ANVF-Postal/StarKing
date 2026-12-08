@@ -4,6 +4,7 @@ package bridge
 import (
  "fmt"
  "math"
+ "time"
  "github.com/ANVF-Postal/StarKing/internal/cockpit"
  "github.com/ANVF-Postal/StarKing/internal/render"
  "github.com/ANVF-Postal/StarKing/internal/sim"
@@ -24,6 +25,15 @@ type UI struct {
  Waypoints []sim.Vec2
  Route []sim.Vec2
  DragPoint int
+ RouteRevision uint64
+ appliedRevision uint64
+ ClearRequested bool
+ LaunchRequested bool
+ StopRequested bool
+ LastClickAt time.Time
+ LastClickX,LastClickY int
+ PressX,PressY int
+ DragMoved bool
 }
 func New() *UI {return &UI{Zoom:.065,Center:sim.Vec2{X:400,Y:1700},Selected:-1,DragPoint:-1}}
 var bg=terminal.DefaultBG
@@ -120,79 +130,16 @@ func (u *UI) Render(w,h int,snap sim.Snapshot,frame *render.Frame,mode cockpit.V
   info=fmt.Sprintf("%s  /  RANGE %.0f  /  SAFE RADIUS %.0f",d.Name,d.Position.Sub(snap.Ship.Position).Len(),d.SafeRadius)
  }
  text(s,2,h-6,info,ink)
- modeTabs:="[ VIEW ]    [ PATH ]"
+ modeTabs:="[ VIEW ]    [ PATH ]    [ CLEAR ]"
  text(s,2,h-5,modeTabs,ink)
  if u.PathMode {
-  text(s,24,h-5,"[ UNDO ]    [ CLEAR ]    [ FINALIZE ]",amber)
-  text(s,2,h-4,"PATH: CLICK DESTINATION, CLICK EMPTY MAP TO ADD POINTS; DRAG POINTS TO MOVE",violet)
+  text(s,36,h-5,"[ UNDO ]    [ FINALIZE ]",amber)
+  if snap.Flight.Active {text(s,65,h-5,"[ STOP ]",amber)}
+  text(s,2,h-4,"PATH: LEFT-DRAG PAN / DOUBLE-LEFT OR RIGHT ADD / DRAG POINT MOVE / DOUBLE OR RIGHT REMOVE",violet)
  } else if u.Finalized {
-  if snap.Flight.Active {text(s,24,h-5,"[ STOP ]  /  AUTOPILOT ACTIVE",amber)} else if snap.Flight.Arrived {text(s,24,h-5,"ARRIVED",mint)} else {text(s,24,h-5,"[ LAUNCH ]",mint)}
+  if snap.Flight.Active {text(s,36,h-5,"[ STOP ]  /  AUTOPILOT ACTIVE",amber)} else if snap.Flight.Arrived {text(s,36,h-5,"ARRIVED",mint)} else {text(s,36,h-5,"[ LAUNCH ]",mint)}
  }
  text(s,2,h-3,fmt.Sprintf("CHART: MERIDIAN EXCHANGE  /  ZOOM %.3f  /  %d HAZARDS",u.Zoom,len(snap.Hazards)),dim)
  text(s,2,h-2,"TAB: CAPTAIN   |   CLICK TABS TO SWITCH   |   Q: QUIT",mint)
  return s
-}
-func (u *UI) Click(x,y,w,h int,snap sim.Snapshot)bool {
- if y==1 {
-  if x>=2&&x<=12 {u.Seat=Captain;u.Dragging=false;return true}
-  if x>=17&&x<=32 {u.Seat=Navigation;u.Dragging=false;return true}
- }
- if u.Seat==Captain {
-  if y==h-5&&x>=3&&x<=18 {u.Seat=Navigation;return true}
-  return false
- }
- if y==h-5 {
-  if x>=2&&x<=9 {u.PathMode=false;return true}
-  if x>=14&&x<=21 {u.PathMode=true;u.Finalized=false;return true}
-  if u.PathMode {
-   if x>=24&&x<=31 {if len(u.Waypoints)>0 {u.Waypoints=u.Waypoints[:len(u.Waypoints)-1]};return true}
-   if x>=36&&x<=44 {u.Waypoints=nil;u.Route=nil;u.Finalized=false;return true}
-   if x>=49&&x<=60&&u.Selected>=0&&u.Selected<len(snap.Destinations) {
-    points:=append([]sim.Vec2{snap.Ship.Position},u.Waypoints...)
-    points=append(points,snap.Destinations[u.Selected].Position)
-    u.Route=sim.CatmullRom(points,12)
-    u.Finalized=true;u.PathMode=false
-    return true
-   }
-  }
-  return false
- }
- cx,cy,cw,ch:=u.chartRect(w,h)
- if x<cx||x>=cx+cw||y<cy||y>=cy+ch {return false}
- nearest:=-1;best:=5.0
- for i,d:=range snap.Destinations {
-  px,py:=u.screenPoint(d.Position,w,h)
-  dist:=math.Hypot(float64(px-x),float64(py-y))
-  if dist<best {best=dist;nearest=i}
- }
- if nearest>=0 {u.Selected=nearest;u.Finalized=false;u.Route=nil;return true}
- if u.PathMode&&u.Selected>=0 {u.Waypoints=append(u.Waypoints,u.worldPoint(x,y,w,h));return true}
- return false
-}
-func (u *UI) Mouse(ev terminal.MouseEvent,w,h int,snap sim.Snapshot)bool {
- if ev.Wheel!=0&&u.Seat==Navigation {
-  before:=u.worldPoint(ev.X,ev.Y,w,h)
-  if ev.Wheel>0 {u.Zoom=math.Min(.5,u.Zoom*1.25)}else{u.Zoom=math.Max(.004,u.Zoom/1.25)}
-  after:=u.worldPoint(ev.X,ev.Y,w,h)
-  u.Center=u.Center.Add(before.Sub(after))
-  return true
- }
- if ev.Motion&&u.DragPoint>=0&&u.Seat==Navigation {
-  u.Waypoints[u.DragPoint]=u.worldPoint(ev.X,ev.Y,w,h);return true
- }
- if ev.Motion&&u.Dragging&&u.Seat==Navigation {
-  u.Center.X-=float64(ev.X-u.LastX)/u.Zoom
-  u.Center.Y+=float64(ev.Y-u.LastY)/u.Zoom
-  u.LastX,u.LastY=ev.X,ev.Y
-  return true
- }
- if !ev.Press {u.Dragging=false;u.DragPoint=-1;return false}
- if ev.Button!=0 {return false}
- if u.PathMode&&u.Seat==Navigation {for i,p:=range u.Waypoints {px,py:=u.screenPoint(p,w,h);if math.Hypot(float64(px-ev.X),float64(py-ev.Y))<=2 {u.DragPoint=i;u.Dragging=false;return true}}}
- if u.Click(ev.X,ev.Y,w,h,snap) {u.Dragging=false;return true}
- if u.Seat==Navigation {
-  cx,cy,cw,ch:=u.chartRect(w,h)
-  if ev.X>=cx&&ev.X<cx+cw&&ev.Y>=cy&&ev.Y<cy+ch {u.Dragging=true;u.LastX,u.LastY=ev.X,ev.Y}
- }
- return false
 }
