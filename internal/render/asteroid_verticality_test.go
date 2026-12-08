@@ -38,3 +38,55 @@ func TestDistantPebblesHaveDepth(t *testing.T) {
  for _,d:=range f.Depth {if d<1e8 {covered++}}
  if covered==0 {t.Fatal("distant pebble lost from view despite being in front of camera")}
 }
+
+
+// Test the *generated* field, not just hand-constructed rocks. An elevated
+// large boulder must render as an actual multi-pixel mesh when approached;
+// counting a single depth-tested glint is not enough.
+func TestGeneratedElevatedBouldersHaveVisibleSilhouettes(t *testing.T) {
+ w:=sim.NewWorld()
+ var upper,lower *sim.Asteroid
+ for i:=range w.Asteroids {
+  a:=&w.Asteroids[i]
+  if a.ID<100||a.Radius<27 {continue}
+  if a.Altitude>35&&upper==nil {upper=a}
+  if a.Altitude< -35&&lower==nil {lower=a}
+ }
+ if upper==nil||lower==nil {t.Fatal("generated fields lack elevated full-size boulders")}
+ for _,tc:=range []struct{name string;rock *sim.Asteroid;wantUpper bool}{
+  {"upper",upper,true},{"lower",lower,false},
+ } {
+  t.Run(tc.name,func(t *testing.T) {
+   a:=*tc.rock
+   // Look toward an ordinary field boulder from the 2D flight sheet.
+   // Its center must be within the forward camera's vertical FOV.
+   behind:=math.Max(125,math.Abs(a.Altitude)*3.2)
+   ship:=sim.Ship{Position:sim.Vec2{X:a.Position.X,Y:a.Position.Y-behind}}
+   frame:=NewFrame(200,120)
+   NewRenderer([]sim.Asteroid{a}).Render(frame,sim.Snapshot{
+    Ship:ship,Asteroids:[]sim.Asteroid{a},
+   })
+   covered:=0
+   for y:=0;y<frame.H;y++ {
+    for x:=0;x<frame.W;x++ {
+     if frame.Depth[y*frame.W+x]>=1e8 {continue}
+     if tc.wantUpper&&y<frame.H/2||!tc.wantUpper&&y>=frame.H/2 {covered++}
+    }
+   }
+   if covered<35 {
+    t.Fatalf("%s boulder only covers %d pixels (radius %.1f altitude %.1f distance %.1f); expected a real silhouette, not a speck",tc.name,covered,a.Radius,a.Altitude,behind)
+   }
+  })
+ }
+}
+
+func TestWorldCoordinatesSupportThreeDimensionalDebris(t *testing.T) {
+ w:=sim.NewWorld()
+ for _,a:=range w.Asteroids {
+  world:=a.WorldPosition()
+  if world.X!=a.Position.X||world.Y!=a.Position.Y||world.Z!=a.Altitude {
+   t.Fatalf("inconsistent XYZ coordinate for asteroid %d",a.ID)
+  }
+ }
+ if w.Ship.WorldPosition().Z!=0 {t.Fatal("ship is expected on navigation sheet")}
+}
