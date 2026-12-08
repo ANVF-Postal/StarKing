@@ -74,7 +74,7 @@ func (u *UI) Render(w,h int,snap sim.Snapshot,frame *render.Frame,mode cockpit.V
   text(s,3,h-2,"CLICK NAVIGATION TO TAKE SEAT   |   TAB: SWITCH   Q: QUIT",dim)
   return s
  }
- text(s,2,2,"NAVIGATION / SECTOR CHART     WHEEL ZOOM  /  DRAG PAN  /  CLICK SELECT",violet)
+ text(s,2,2,"NAVIGATION / SECTOR CHART     WHEEL ZOOM  /  LEFT-DRAG PAN  /  CLICK SELECT",violet)
  x,y,cw,ch:=u.chartRect(w,h)
  s.Box(x-1,y-1,cw+2,ch+2,"CHART / MERIDIAN REGION",dim,bg)
  // Grid lines stay inside the chart.
@@ -136,7 +136,7 @@ func (u *UI) Render(w,h int,snap sim.Snapshot,frame *render.Frame,mode cockpit.V
   text(s,36,h-5,"[ UNDO ]    [ FINALIZE ]",amber)
   if snap.Flight.Active {text(s,65,h-5,"[ STOP ]",amber)}
   text(s,2,h-4,"PATH: LEFT-DRAG PAN / DOUBLE-LEFT OR RIGHT ADD / DRAG POINT MOVE / DOUBLE OR RIGHT REMOVE",violet)
- } else if u.Finalized {
+ } else if u.Finalized||snap.Flight.Active {
   if snap.Flight.Active {text(s,36,h-5,"[ STOP ]  /  AUTOPILOT ACTIVE",amber)} else if snap.Flight.Arrived {text(s,36,h-5,"ARRIVED",mint)} else {text(s,36,h-5,"[ LAUNCH ]",mint)}
  }
  text(s,2,h-3,fmt.Sprintf("CHART: MERIDIAN EXCHANGE  /  ZOOM %.3f  /  %d HAZARDS",u.Zoom,len(snap.Hazards)),dim)
