@@ -28,6 +28,7 @@ type Destination struct {
 	Position Vec2
 	Color [3]uint8
 	Radius float64
+	SafeRadius float64 // defended perimeter; zero for unprotected destinations
 }
 
 type Navigation struct {
@@ -35,6 +36,7 @@ type Navigation struct {
 	Distance float64
 	Bearing float64
 	Arrival bool
+	InProtectedSpace bool
 }
 
 type Cloud struct {
@@ -72,9 +74,9 @@ func NewWorld() *World {
 		},
 		Cloud: Cloud{Center: Vec2{30, 138}, Radius: 125, Seed: 819},
 		Destinations: []Destination{
-			{Name:"MERIDIAN EXCHANGE", Position:Vec2{X:100,Y:300}, Color:[3]uint8{238,176,86}, Radius:22},
-			{Name:"KESTREL OUTPOST", Position:Vec2{X:-230,Y:560}, Color:[3]uint8{91,207,186}, Radius:20},
-			{Name:"VERDANT", Position:Vec2{X:470,Y:1000}, Color:[3]uint8{109,205,99}, Radius:105},
+			{Name:"MERIDIAN EXCHANGE", Position:Vec2{X:0,Y:0}, Color:[3]uint8{231,187,104}, Radius:22, SafeRadius:145},
+			{Name:"KESTREL OUTPOST", Position:Vec2{X:-950,Y:2100}, Color:[3]uint8{104,200,172}, Radius:20, SafeRadius:125},
+			{Name:"VERDANT", Position:Vec2{X:1750,Y:3800}, Color:[3]uint8{120,199,91}, Radius:105, SafeRadius:350},
 		},
 	}
 }
@@ -96,7 +98,17 @@ func (w *World) Navigation() Navigation {
 	d:=w.Destinations[index]
 	delta:=d.Position.Sub(w.Ship.Position)
 	bearing:=math.Atan2(delta.X,delta.Y)
-	return Navigation{Target:index,Distance:delta.Len(),Bearing:bearing,Arrival:delta.Len()<=d.Radius+25}
+	return Navigation{Target:index,Distance:delta.Len(),Bearing:bearing,Arrival:delta.Len()<=d.Radius+25,InProtectedSpace:w.InProtectedSpace()}
+}
+// InProtectedSpace is authoritative world geography, not a sensor inference.
+// Future encounters can consult it to suppress hostile spawns near settlements.
+func (w *World) InProtectedSpace() bool {
+	for _, d := range w.Destinations {
+		if d.SafeRadius > 0 && d.Position.Sub(w.Ship.Position).Len() <= d.SafeRadius {
+			return true
+		}
+	}
+	return false
 }
 func (w *World) CutThrottle()                 { w.Ship.Throttle = 0 }
 
