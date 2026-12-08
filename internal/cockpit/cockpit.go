@@ -186,12 +186,13 @@ func Render(w, h int, snap sim.Snapshot, frame *render.Frame, view ViewMode, col
 		navColor=render.RGB{R:d.Color[0],G:d.Color[1],B:d.Color[2]}
 	}
 	s.Box(1, 2, w-2, viewportHeight, "FORWARD WINDOW / CAMERA 01", muted, bg)
+
+	Encode(frame, s, 2, 3, view)
 	if len(snap.Destinations)>0 {
 		nav:=snap.Navigation
 		bearing:=math.Mod(nav.Bearing*180/math.Pi+360,360)
 		s.Text(4,4,clip(fmt.Sprintf("TARGET %s  /  RNG %06.0f  /  BRG %05.1f",targetName,nav.Distance,bearing),w-9),navColor,bg)
 	}
-	Encode(frame, s, 2, 3, view)
 	panelY := viewportHeight + 3
 	gap := 1
 	colWidth := (w - 2 - 2*gap) / 3
