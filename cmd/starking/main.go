@@ -222,10 +222,8 @@ func run(world *sim.World, renderer *render.Renderer, view cockpit.ViewMode, col
 			}
 			if event,ready:=parser.Feed(b);ready {
     if event.Mouse!=nil {
-     if event.Mouse.Press&&event.Mouse.Button==0&&station.Seat==bridge.Navigation&&!station.PathMode&&station.Finalized&&event.Mouse.Y==h-5&&event.Mouse.X>=24&&event.Mouse.X<=35 {
-      if world.Flight.Active {world.CancelFlight()} else if !world.Flight.Arrived&&world.SetFlightPlan(station.Route) {world.LaunchFlight()}
-      dirty=true
-     } else if station.Mouse(*event.Mouse,w,h,world.Snapshot()) {dirty=true;writer.Invalidate()}
+     if station.Mouse(*event.Mouse,w,h,world.Snapshot()) {dirty=true}
+     station.SyncFlight(world)
     } else if handle(event.Key) {return nil}
    }
 		case <-resizeTick.C:
