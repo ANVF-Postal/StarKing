@@ -85,3 +85,14 @@ func TestStarfieldUnaffectedByShipTranslation(t *testing.T) {
 		}
 	}
 }
+
+func TestAsteroidMaterialAlbedos(t *testing.T) {
+	clay:=asteroidAlbedo(sim.RockClay)
+	brown:=asteroidAlbedo(sim.RockBrown)
+	charcoal:=asteroidAlbedo(sim.RockCharcoal)
+	ice:=asteroidAlbedo(sim.RockIce)
+	if brown.R<=brown.G || brown.G<=brown.B {t.Fatalf("brown rock must have warm hue: %+v",brown)}
+	if clay.R<=clay.B {t.Fatalf("clay rock must be warm-neutral: %+v",clay)}
+	if charcoal.R!=charcoal.G || charcoal.G<charcoal.B {t.Fatalf("charcoal should be nearly neutral: %+v",charcoal)}
+	if ice.B<=brown.B || ice.G<=brown.G {t.Fatalf("ice should be brighter and cooler than brown rock: %+v",ice)}
+}
