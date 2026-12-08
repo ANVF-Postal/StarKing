@@ -180,11 +180,37 @@ func (w *World) Step(dt float64) {
   acceleration := direction.Scale(7.5 * w.Ship.Throttle)
   drag := w.Ship.Velocity.Scale(.012 + density*.19)
   w.Ship.Velocity = w.Ship.Velocity.Add(acceleration.Sub(drag).Scale(dt))
+  oldPosition:=w.Ship.Position
   w.Ship.Position = w.Ship.Position.Add(w.Ship.Velocity.Scale(dt))
+  w.enforcePlanetStandoff(oldPosition)
  }
 	for i := range w.Asteroids {
 		w.Asteroids[i].Rotation += w.Asteroids[i].Spin * dt
 	}
+}
+
+// Manual flight cannot intersect a planet's surface. Traffic arriving on
+// an explicitly targeted route can remain inside the normal no-fly perimeter,
+// but never cross the smaller landing standoff.
+func (w *World) enforcePlanetStandoff(previous Vec2) {
+ for _,d:=range w.Destinations {
+  if d.AvoidRadius<=0 {continue}
+  distanceBefore:=previous.Sub(d.Position).Len()
+  limit:=d.AvoidRadius
+  if distanceBefore<d.AvoidRadius&&d.LandingRadius>0 {limit=d.LandingRadius}
+  offset:=w.Ship.Position.Sub(d.Position)
+  distance:=offset.Len()
+  if distance>=limit {continue}
+  if distance<1e-8 {
+   offset=previous.Sub(d.Position)
+   distance=offset.Len()
+   if distance<1e-8 {offset=Vec2{X:0,Y:-1};distance=1}
+  }
+  normal:=offset.Scale(1/distance)
+  w.Ship.Position=d.Position.Add(normal.Scale(limit))
+  radialSpeed:=w.Ship.Velocity.X*normal.X+w.Ship.Velocity.Y*normal.Y
+  if radialSpeed<0 {w.Ship.Velocity=w.Ship.Velocity.Sub(normal.Scale(radialSpeed))}
+ }
 }
 
 // ExportChart is a point-in-time copy of known static geography. It does not
