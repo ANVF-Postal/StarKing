@@ -45,3 +45,9 @@ The game now starts in the **Captain** seat: a clean forward observation window 
 In PuTTY, click the top CAPTAIN / NAVIGATION tabs, or the Captain's NAVIGATION summary, to change seats. TAB also switches seats. At Navigation, left-click a destination marker to inspect it, drag empty chart space to pan, and scroll the wheel to zoom around the pointer. Q quits. Terminal SGR 1006 mouse reporting is enabled while running and disabled on exit. Keyboard controls remain available for the cockpit laboratory's existing simulation, but route plotting and autopilot are not yet implemented.
 
 This is an instrument UI prototype, not a fully playable navigation system. It intentionally does not include fuel estimates, waypoint editing or autopilot yet. Some terminals may reserve Shift+mouse for text selection while mouse reporting is enabled.
+
+## Navigation path prototype
+
+Navigation now has two clickable modes below the map: **VIEW** (inspect and pan) and **PATH** (plot). In PATH, click a destination, then click empty chart cells to append spline control points. Drag the circular waypoint handles to reposition them. Use UNDO to remove the last point, CLEAR to reset points, and FINALIZE to freeze the preview. Finalizing returns to VIEW and reveals LAUNCH. LAUNCH starts a real-time autopilot that follows sampled Catmull-Rom points; STOP disengages it. The route persists when changing seats. The Captain's observation window is taller and its system readouts are compact.
+
+This is an early flight-controller prototype. It does **not** yet enforce obstacle clearance, fuel budgets or guaranteed arrival. The autopilot uses simplified thrust/turn/braking and may need tuning. Always test with a short course first.
