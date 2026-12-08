@@ -209,13 +209,9 @@ func (u *UI) mouseAt(ev terminal.MouseEvent,w,h int,snap sim.Snapshot,now time.T
    u.removeWaypoint(i,snap)
    return true
   }
-  if u.destinationAt(ev.X,ev.Y,w,h,snap)>=0 {return u.Click(ev.X,ev.Y,w,h,snap)}
-  {
-   u.Waypoints=append(u.Waypoints,u.worldPoint(ev.X,ev.Y,w,h))
-   u.refreshRoute(snap)
-   return true
-  }
-  return false
+  u.Waypoints=append(u.Waypoints,u.worldPoint(ev.X,ev.Y,w,h))
+  u.refreshRoute(snap)
+  return true
  }
  if u.PathMode {
   if i:=u.waypointAt(ev.X,ev.Y,w,h);i>=0 {
