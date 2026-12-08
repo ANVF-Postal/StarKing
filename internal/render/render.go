@@ -254,7 +254,10 @@ func (r *Renderer) drawAsteroid(f *Frame, ship sim.Ship, a sim.Asteroid, focal f
 			shade *= .84
 		}
 		albedo := asteroidAlbedo(a.Material)
-		color := RGB{uint8(float64(albedo.R)*shade), uint8(float64(albedo.G)*shade), uint8(float64(albedo.B)*shade)}
+		tint := a.Tint
+		if tint <= 0 { tint = 1 }
+		intensity := clamp(shade*tint, 0, 1)
+		color := RGB{uint8(float64(albedo.R)*intensity), uint8(float64(albedo.G)*intensity), uint8(float64(albedo.B)*intensity)}
 		rasterTriangle(f, v0, v1, v2, focal, color)
 	}
 }
