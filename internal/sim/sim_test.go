@@ -83,3 +83,23 @@ func TestProtectedSpaceBoundaries(t *testing.T) {
 	w.Ship.Position=Vec2{X:900,Y:1200}
 	if w.InProtectedSpace() {t.Fatal("open space should be unprotected")}
 }
+
+func TestSectorFieldsAndCharts(t *testing.T) {
+	a,b:=NewWorld(),NewWorld()
+	if len(a.Hazards)<3 || len(a.Asteroids)<50 {t.Fatal("expected named fields and generated rocks")}
+	materials:=map[RockMaterial]bool{}
+	var tinted bool
+	for i,rock:=range a.Asteroids {
+		if rock.Tint<.8 || rock.Tint>1.2 {t.Fatalf("invalid tint: %v",rock.Tint)}
+		if rock.Tint!=1 {tinted=true}
+		materials[rock.Material]=true
+		if rock!=b.Asteroids[i] {t.Fatalf("asteroid %d is nondeterministic",i)}
+	}
+	if !tinted || len(materials)<4 {t.Fatalf("expected varied shades and mixed materials: %v",materials)}
+	if len(a.Chart.Hazards)!=len(a.Hazards) {t.Fatal("starting chart incomplete")}
+	a.Chart.Hazards[0].Materials[0]=RockIce
+	if a.Hazards[0].Materials[0]==RockIce {t.Fatal("chart shares hazard material slice")}
+	chart:=a.ExportChart("TEST")
+	chart.Hazards[0].Materials[0]=RockIce
+	if a.Hazards[0].Materials[0]==RockIce {t.Fatal("export shares hazard material slice")}
+}
