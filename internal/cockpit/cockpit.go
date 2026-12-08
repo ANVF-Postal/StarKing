@@ -31,11 +31,11 @@ func (v ViewMode) Name() string {
 func (v ViewMode) Next() ViewMode { return (v + 1) % 3 }
 
 var bg = terminal.DefaultBG
-var green = render.RGB{R: 111, G: 229, B: 182}
-var muted = render.RGB{R: 80, G: 140, B: 147}
-var cream = render.RGB{R: 201, G: 223, B: 213}
-var amber = render.RGB{R: 241, G: 180, B: 92}
-var red = render.RGB{R: 238, G: 105, B: 90}
+var green = render.RGB{R: 104, G: 200, B: 172}
+var muted = render.RGB{R: 108, G: 110, B: 105}
+var cream = render.RGB{R: 188, G: 185, B: 174}
+var amber = render.RGB{R: 231, G: 187, B: 104}
+var red = render.RGB{R: 237, G: 119, B: 98}
 
 func ViewSize(w, h int) (int, int) {
 	if w < 75 || h < 23 {
