@@ -196,8 +196,7 @@ func (u *UI) mouseAt(ev terminal.MouseEvent,w,h int,snap sim.Snapshot,now time.T
    u.removeWaypoint(i,snap)
    return true
   }
-  u.Waypoints=append(u.Waypoints,u.worldPoint(ev.X,ev.Y,w,h))
-  u.refreshRoute(snap)
+  u.insertWaypoint(u.worldPoint(ev.X,ev.Y,w,h),snap)
   return true
  }
  if ev.Button!=0 {return false}
