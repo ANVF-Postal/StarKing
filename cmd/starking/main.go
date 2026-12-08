@@ -129,7 +129,7 @@ func run(world *sim.World, renderer *render.Renderer, view cockpit.ViewMode, col
  _ = lastDisplayFPS
 	draw := func(now time.Time) {
 		vw, vh := cockpit.ViewSize(w, h)
-  if station.Seat==bridge.Captain {vh=(h-14)*4;vw=(w-4)*2} else {vw,vh=0,0}
+  if station.Seat==bridge.Captain {vh=(h-10)*4;vw=(w-4)*2} else {vw,vh=0,0}
 		if vw > 0 && vh > 0 {
 			if frame == nil {
 				frame = render.NewFrame(vw, vh)
@@ -202,7 +202,8 @@ func run(world *sim.World, renderer *render.Renderer, view cockpit.ViewMode, col
 			}
 		case 'r', 'R':
 			*world = *sim.NewWorld()
-			message = "SCENARIO RESET"
+			station=bridge.New()
+   message = "SCENARIO RESET"
 			lastArrival = -1
 			writer.Invalidate()
 		default:
@@ -221,7 +222,10 @@ func run(world *sim.World, renderer *render.Renderer, view cockpit.ViewMode, col
 			}
 			if event,ready:=parser.Feed(b);ready {
     if event.Mouse!=nil {
-     if station.Mouse(*event.Mouse,w,h,world.Snapshot()) {dirty=true;writer.Invalidate()}
+     if event.Mouse.Press&&event.Mouse.Button==0&&station.Seat==bridge.Navigation&&!station.PathMode&&station.Finalized&&event.Mouse.Y==h-5&&event.Mouse.X>=24&&event.Mouse.X<=35 {
+      if world.Flight.Active {world.CancelFlight()} else if !world.Flight.Arrived&&world.SetFlightPlan(station.Route) {world.LaunchFlight()}
+      dirty=true
+     } else if station.Mouse(*event.Mouse,w,h,world.Snapshot()) {dirty=true;writer.Invalidate()}
     } else if handle(event.Key) {return nil}
    }
 		case <-resizeTick.C:
