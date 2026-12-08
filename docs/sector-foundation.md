@@ -89,3 +89,12 @@ This pass still does not activate ship-asteroid collisions, slowdown, rigid-body
 A follow-up playtest showed that positive/negative 3D coordinates alone did not guarantee large, readable rocks in the terminal view. At steep elevation angles, a rock can leave the camera's vertical field of view before it becomes visually large. Meanwhile, low ambient lighting caused broad rock faces to blend into the near-black sky.
 
 Each physical asteroid field now includes large elevated approach rocks positioned at visible angles relative to an XY-sheet vessel, and the opening flight corridor includes substantial nearby elevated boulders. Full-size asteroid meshes have a stronger neutral diffuse-light floor, while distant small bodies retain their depth-tested single-pixel LOD. Tests check actual projected boulder coverage from typical field approaches, plus half-block terminal-cell size and brightness contrast at both 80×24 and 100×32. Field collision and sensor mechanics remain future work.
+
+
+## Experimental voxel asteroid laboratory
+
+The cockpit now defaults to seeded **24³ fine-cube asteroid volumes** with a cached exposed-surface list and screen-space sample stride LOD. Press **V** to compare voxel and original polygon asteroid rendering at runtime, or launch with `--voxels=false` for the polygon baseline. Both representations use the same material palettes and world-space 3D positions. Tiny distant rocks retain the existing single-pixel impostor. The first implementation uses a compact dense occupancy grid rather than an SVO; an octree or chunk representation should only be introduced after benchmarks show it helps.
+
+A first low-accuracy 3D rigid-body prototype uses sphere contacts rather than individual voxel contacts. Slow ship contact pushes boulders; active rocks can transfer momentum to other rocks; sufficiently violent collisions replace a rock with a few non-colliding visual fragments. This is a **physics experiment**, not the final safety model: there is no ship destruction, sensor-based automatic slowdown, persistent fragment lifetime policy, or accurate voxel fracture yet. Manual and on-rails navigation remain available.
+
+For comparison use `go run ./cmd/starking --voxels=true` or `--voxels=false`, then press V while in the cockpit. Observe both appearance and SSH responsiveness; server-specific frame times have not yet been benchmarked.
