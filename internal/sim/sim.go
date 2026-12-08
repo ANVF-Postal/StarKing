@@ -325,6 +325,26 @@ func generateHazardRocks(regions []HazardRegion) []Asteroid {
    })
    id++
   }
+  // Two full-scale foreground rocks flank a central approach to each belt.
+  // Very high altitude alone produces off-screen objects until they shrink
+  // to pinpoints; these occupy a useful elevation-to-depth ratio, allowing
+  // an ordinary XY-sheet pilot to see large silhouettes above AND below.
+  for side:=0;side<2;side++ {
+   sign:=1.0
+   if side==1 {sign=-1}
+   seed:=uint32(0xb07d+regionIndex*151+side*47)
+   rockX:=h.Center.X+sign*h.Radius*.14
+   rockY:=h.Center.Y-h.Radius*.16
+   altitude:=sign*(41+13*hash(int64(side+601),int64(regionIndex),seed))
+   rocks=append(rocks,Asteroid{
+    ID:id,Seed:seed,Position:Vec2{X:rockX,Y:rockY},Altitude:altitude,
+    Radius:40+10*hash(int64(side+607),int64(regionIndex),seed),
+    Material:h.Materials[(side+1)%len(h.Materials)],
+    Spin:(hash(int64(side+613),int64(regionIndex),seed)-.5)*.11,
+    Tint:.94+hash(int64(side+619),int64(regionIndex),seed)*.15,
+   })
+   id++
+  }
  }
  return rocks
 }
