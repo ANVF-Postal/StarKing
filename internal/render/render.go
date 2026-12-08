@@ -56,13 +56,16 @@ type star struct {
 }
 type Renderer struct {
 	objects map[int]mesh
+ voxels map[uint32]voxelRock
+ VoxelMode bool
 	stars   []star
 }
 
 func NewRenderer(asteroids []sim.Asteroid) *Renderer {
-	r := &Renderer{objects: make(map[int]mesh)}
+	r := &Renderer{objects: make(map[int]mesh),voxels:make(map[uint32]voxelRock),VoxelMode:true}
 	for _, a := range asteroids {
 		r.objects[a.ID] = asteroidMesh(a.Seed)
+  if _,ok:=r.voxels[a.Seed];!ok {r.voxels[a.Seed]=makeVoxelRock(a.Seed)}
 	}
 	rng := rand.New(rand.NewSource(5142))
 	// Sample directions uniformly on the entire celestial sphere. The old
@@ -331,6 +334,14 @@ func (r *Renderer) drawAsteroid(f *Frame, ship sim.Ship, a sim.Asteroid, focal f
    }
   }
   return
+ }
+ if r.VoxelMode {
+  if rock,ok:=r.voxels[a.Seed];ok {
+   tint:=a.Tint
+   if tint<=0 {tint=1}
+   drawVoxelRock(f,rock,center,a.Rotation,a.Radius,focal,tint,asteroidAlbedo(a.Material))
+   return
+  }
  }
  transformed := make([]v3, len(m.vertices))
 	for i, v := range m.vertices {
