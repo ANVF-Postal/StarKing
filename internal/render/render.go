@@ -307,7 +307,30 @@ func (r *Renderer) drawAsteroid(f *Frame, ship sim.Ship, a sim.Asteroid, focal f
 	dz := a.Position.Y - ship.Position.Y
 	sn, cs := math.Sin(ship.Heading), math.Cos(ship.Heading)
 	center := v3{dx*cs - dz*sn, a.Altitude, dx*sn + dz*cs}
-	transformed := make([]v3, len(m.vertices))
+ if center.z<=1.5 {return}
+ // Pebble-sized distant bodies would otherwise vanish when every triangle
+ // projects to less than one pixel. Render a tiny depth-tested glint so a
+ // thick field stays visible at multiple scales and elevations.
+ apparentRadius:=a.Radius*focal/center.z
+ if apparentRadius<1.6 {
+  px:=int(float64(f.W)/2+center.x*focal/center.z)
+  py:=int(float64(f.H)/2-center.y*focal/center.z)
+  if px>=0&&px<f.W&&py>=0&&py<f.H {
+   idx:=py*f.W+px
+   if center.z<f.Depth[idx] {
+    albedo:=asteroidAlbedo(a.Material)
+    brightness:=clamp(.24+.20*apparentRadius,.18,.55)*a.Tint
+    f.Pixels[idx]=RGB{
+     R:uint8(clamp(float64(albedo.R)*brightness,0,255)),
+     G:uint8(clamp(float64(albedo.G)*brightness,0,255)),
+     B:uint8(clamp(float64(albedo.B)*brightness,0,255)),
+    }
+    f.Depth[idx]=center.z
+   }
+  }
+  return
+ }
+ transformed := make([]v3, len(m.vertices))
 	for i, v := range m.vertices {
 		sy, cy := math.Sin(a.Rotation), math.Cos(a.Rotation)
 		x, z := v.x*cy+v.z*sy, -v.x*sy+v.z*cy
