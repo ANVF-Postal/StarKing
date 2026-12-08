@@ -12,7 +12,7 @@ Star King uses static destination coordinates in a large, continuous 2D navigati
 
 These coordinates, names and distances are provisional. Security radii define geographic protection; **they do not yet spawn patrols, suppress combat, or enforce docking rules**. The first voyage is intentionally long; current manual controls are temporary until route-based autopilot exists.
 
-Asteroids and the gas cloud remain near the origin as a local visual test field. Later, the sector will contain multiple charted hazard fields and dynamically changing traffic.
+Asteroids now have explicit material flavors (clay-grey, brown, charcoal and ice) that affect their shaded appearance and can later inform scanners and mining. The three starter rocks use the first three materials; ice bodies are supported but not yet placed. Asteroids and the gas cloud remain near the origin as a local visual test field. Later, the sector will contain multiple charted hazard fields and dynamically changing traffic.
 
 ## Visual language
 
