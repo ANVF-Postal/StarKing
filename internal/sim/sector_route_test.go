@@ -1,0 +1,61 @@
+package sim
+
+import (
+ "math"
+ "testing"
+)
+
+func TestPlanetHasPhysicalScaleAndVerticalRockDistribution(t *testing.T) {
+ w:=NewWorld()
+ planet:=w.Destinations[2]
+ if planet.Radius<200||planet.AvoidRadius<=planet.Radius||planet.LandingRadius<=planet.Radius||planet.LandingRadius>=planet.AvoidRadius {
+  t.Fatalf("planet radii should represent a giant solid world and standoff: %+v",planet)
+ }
+ above,below:=0,0
+ for _,a:=range w.Asteroids {
+  if a.Altitude>1 {above++}
+  if a.Altitude< -1 {below++}
+ }
+ if above<10||below<10 {t.Fatalf("expected vertical field distribution: above=%d below=%d",above,below)}
+ w2:=NewWorld()
+ for i,a:=range w.Asteroids {
+  if a.Altitude!=w2.Asteroids[i].Altitude {t.Fatal("vertical offsets not deterministic")}
+ }
+}
+
+func TestPlanetAvoidanceBulgesFreeformSpline(t *testing.T) {
+ w:=NewWorld()
+ planet:=w.Destinations[2]
+ start:=Vec2{X:planet.Position.X,Y:planet.Position.Y-1300}
+ finish:=Vec2{X:planet.Position.X,Y:planet.Position.Y+1300}
+ route:=BuildSectorRoute(start,[]Vec2{finish},-1,w.Destinations)
+ if len(route)<10 {t.Fatalf("expected a detailed route, got %d",len(route))}
+ if !RouteClearsPlanet(route,planet) {t.Fatal("freeform route crossed planet exclusion ring")}
+ if route[0]!=start||route[len(route)-1]!=finish {t.Fatal("bulge changed route endpoints")}
+ varied:=false
+ for _,p:=range route {if math.Abs(p.X-start.X)>planet.AvoidRadius*.6 {varied=true}}
+ if !varied {t.Fatal("expected spline to bulge around planet")}
+}
+
+func TestPlanetTargetAllowsDeliberateLandingApproach(t *testing.T) {
+ w:=NewWorld()
+ planet:=w.Destinations[2]
+ start:=Vec2{X:planet.Position.X,Y:planet.Position.Y-1200}
+ route:=BuildSectorRoute(start,nil,2,w.Destinations)
+ if len(route)<2 {t.Fatal("target route missing")}
+ end:=route[len(route)-1]
+ if math.Abs(end.Sub(planet.Position).Len()-planet.LandingRadius)>1e-6 {
+  t.Fatalf("target should stop at planetary approach distance: %v",end.Sub(planet.Position).Len())
+ }
+ if end.Sub(planet.Position).Len()<=planet.Radius {t.Fatal("landing approach intersects visible surface")}
+ if route[0]!=start {t.Fatal("planet target moved launch position")}
+ if !RouteClearsPlanet(route,w.Destinations[1]) {t.Fatal("target route passed through another restricted body")}
+}
+
+func TestArbitraryWaypointRouteWithoutDestination(t *testing.T) {
+ w:=NewWorld()
+ start:=w.Ship.Position
+ goal:=Vec2{X:-340,Y:550}
+ route:=BuildSectorRoute(start,[]Vec2{{X:-180,Y:230},goal},-1,w.Destinations)
+ if len(route)<2||route[0]!=start||route[len(route)-1]!=goal {t.Fatal("cannot create an arbitrary route with no target")}
+}
