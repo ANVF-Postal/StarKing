@@ -24,6 +24,7 @@ type UI struct {
  Finalized bool
  Waypoints []sim.Vec2
  Route []sim.Vec2
+ History []sim.Vec2 // completed segments retained across live replans
  DragPoint int
  RouteRevision uint64
  appliedRevision uint64
@@ -42,6 +43,7 @@ var mint=render.RGB{R:119,G:212,B:105}
 var dim=render.RGB{R:113,G:105,B:135}
 var amber=render.RGB{R:246,G:182,B:79}
 var violet=render.RGB{R:189,G:119,B:243}
+var travelledGrey=render.RGB{R:89,G:91,B:96}
 func text(s *terminal.Screen,x,y int,v string,c render.RGB){s.Text(x,y,v,c,bg)}
 func (u *UI) chartRect(w,h int)(int,int,int,int){return 2,4,w-4,h-11}
 func (u *UI) screenPoint(p sim.Vec2,w,h int)(int,int) {
@@ -124,17 +126,38 @@ func (u *UI) Render(w,h int,snap sim.Snapshot,frame *render.Frame,mode cockpit.V
   }
   for j,r:=range []rune(label) {plot(dx+3+j,dy,r,color)}
  }
- // Render the editable spline or the finalized course.
+ // Draw past travel in slate grey, with the remaining course digital violet.
+ // The authoritative rail-distance drives the fade, never screen-position
+ // guesses or the closest waypoint.
  route:=u.Route
- if u.PathMode&&!snap.Flight.Active {
+ fadedDistance:=-1.0
+ if len(snap.Flight.Points)>1&&(snap.Flight.Active||snap.Flight.Arrived||snap.Flight.Distance>0) {
+  route=snap.Flight.Points
+  fadedDistance=snap.Flight.Distance
+ } else if u.PathMode {
   route=sim.BuildSectorRoute(snap.Ship.Position,u.Waypoints,u.Selected,snap.Destinations)
  }
- for i:=1;i<len(route);i++ {
-  a,b:=u.screenPoint(route[i-1],w,h)
-  bx,by:=u.screenPoint(route[i],w,h)
-  count:=int(math.Max(math.Abs(float64(bx-a)),math.Abs(float64(by-b))))
-  if count>0&&count<10000 {for j:=0;j<=count;j++ {t:=float64(j)/float64(count);plot(a+int(float64(bx-a)*t),b+int(float64(by-b)*t),'•',violet)}}
+ drawCourse:=func(points []sim.Vec2,completed float64) {
+  walked:=0.0
+  for i:=1;i<len(points);i++ {
+   start,end:=points[i-1],points[i]
+   segmentLength:=end.Sub(start).Len()
+   ax,ay:=u.screenPoint(start,w,h)
+   bx,by:=u.screenPoint(end,w,h)
+   count:=int(math.Max(math.Abs(float64(bx-ax)),math.Abs(float64(by-ay))))
+   if count>0&&count<10000 {
+    for j:=0;j<=count;j++ {
+     t:=float64(j)/float64(count)
+     color:=violet
+     if completed>=0&&walked+segmentLength*t<=completed+1e-8 {color=travelledGrey}
+     plot(ax+int(float64(bx-ax)*t),ay+int(float64(by-ay)*t),'•',color)
+    }
+   }
+   walked+=segmentLength
+  }
  }
+ drawCourse(u.History,math.Inf(1))
+ drawCourse(route,fadedDistance)
  for i,p:=range u.Waypoints {
   px,py:=u.screenPoint(p,w,h)
   plot(px,py,'◎',amber)
