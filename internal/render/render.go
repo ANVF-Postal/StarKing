@@ -151,6 +151,9 @@ func (r *Renderer) Render(f *Frame, s sim.Snapshot) {
 			f.Set(px, py, RGB{c, c, uint8(math.Min(255, float64(c)*1.1))})
 		}
 	}
+	for _, d := range s.Destinations {
+		r.drawDestination(f,s.Ship,d,focal)
+	}
 	for _, a := range s.Asteroids {
 		r.drawAsteroid(f, s.Ship, a, focal)
 	}
@@ -176,6 +179,37 @@ func (r *Renderer) Render(f *Frame, s sim.Snapshot) {
 		}
 	}
 }
+// drawDestination paints simple pixel-art beacons and a colored planet.
+// Destinations share the navigation plane and the same perspective as asteroids.
+func (r *Renderer) drawDestination(f *Frame, ship sim.Ship, d sim.Destination, focal float64) {
+	dx:=d.Position.X-ship.Position.X
+	dz:=d.Position.Y-ship.Position.Y
+	sn,cs:=math.Sin(ship.Heading),math.Cos(ship.Heading)
+	x,z:=dx*cs-dz*sn,dx*sn+dz*cs
+	if z<=1 {return}
+	px:=int(float64(f.W)/2+x*focal/z)
+	py:=f.H/2
+	radius:=int(clamp(d.Radius*focal/z,2,math.Min(float64(f.W),float64(f.H))*.4))
+	if px+radius<0||px-radius>=f.W {return}
+	color:=RGB{d.Color[0],d.Color[1],d.Color[2]}
+	for yy:=int(math.Max(0,float64(py-radius)));yy<=int(math.Min(float64(f.H-1),float64(py+radius)));yy++ {
+		for xx:=int(math.Max(0,float64(px-radius)));xx<=int(math.Min(float64(f.W-1),float64(px+radius)));xx++ {
+			rx,ry:=float64(xx-px)/float64(radius),float64(yy-py)/float64(radius)
+			d2:=rx*rx+ry*ry
+			if d2>1 {continue}
+			i:=yy*f.W+xx
+			if z>=f.Depth[i] {continue}
+			f.Depth[i]=z
+			shade:=clamp(.38+.57*(-rx*.4-ry*.5+math.Sqrt(math.Max(0,1-d2))*.6),.18,1)
+			if d.Radius<80 {
+				// Angular struts make stations read differently from planets.
+				if math.Abs(rx)>.72||math.Abs(ry)>.72 {shade*=.55}
+			} else if math.Sin(rx*17+ry*9)> .3 {shade*=.72}
+			f.Pixels[i]=RGB{uint8(float64(color.R)*shade),uint8(float64(color.G)*shade),uint8(float64(color.B)*shade)}
+		}
+	}
+}
+
 func (r *Renderer) drawAsteroid(f *Frame, ship sim.Ship, a sim.Asteroid, focal float64) {
 	m, ok := r.objects[a.ID]
 	if !ok {
