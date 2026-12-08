@@ -110,3 +110,22 @@ func TestStandardPlanetRulesApplyToEveryPlanet(t *testing.T) {
   t.Fatal("second planet must also repel freeform routes")
  }
 }
+
+func TestAsteroidFieldsAreThickWithVariedBodySizes(t *testing.T) {
+ w:=NewWorld()
+ for _,h:=range w.Hazards {
+  if h.Kind==HazardGas {continue}
+  count,upper,lower,small,large:=0,0,0,0,0
+  for _,rock:=range w.Asteroids {
+   if rock.ID<100||rock.Position.Sub(h.Center).Len()>h.Radius {continue}
+   count++
+   if rock.Altitude>h.Radius*.4 {upper++}
+   if rock.Altitude< -h.Radius*.4 {lower++}
+   if rock.Radius<10 {small++}
+   if rock.Radius>20 {large++}
+  }
+  if count<30||upper<5||lower<5||small<5||large<1 {
+   t.Fatalf("field %s lacks thick, varied rocks: total=%d above=%d below=%d small=%d large=%d",h.Name,count,upper,lower,small,large)
+  }
+ }
+}
