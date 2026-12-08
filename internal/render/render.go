@@ -347,7 +347,10 @@ func (r *Renderer) drawAsteroid(f *Frame, ship sim.Ship, a sim.Asteroid, focal f
 			continue
 		}
 		norm := v1.sub(v0).cross(v2.sub(v0)).norm()
-		shade := clamp(.17+.75*math.Max(0, norm.dot(light)), .14, .94)
+		// A readable diffuse floor matters at terminal resolution: otherwise
+  // broad faces of elevated boulders disappear into the black sky, while
+  // the single-pixel distant LOD glints remain the only visible rocks.
+  shade := clamp(.32+.62*math.Max(0, norm.dot(light)), .28, .96)
 		if fi%7 == 0 {
 			shade *= .84
 		}
