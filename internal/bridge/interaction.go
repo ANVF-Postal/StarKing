@@ -35,10 +35,7 @@ func (u *UI) destinationAt(x,y,w,h int,snap sim.Snapshot) int {
 }
 
 func (u *UI) refreshRoute(snap sim.Snapshot) {
- if u.Selected<0||u.Selected>=len(snap.Destinations) {return}
- controls:=append([]sim.Vec2{snap.Ship.Position},u.Waypoints...)
- controls=append(controls,snap.Destinations[u.Selected].Position)
- u.Route=sim.CatmullRom(controls,12)
+ u.Route=sim.BuildSectorRoute(snap.Ship.Position,u.Waypoints,u.Selected,snap.Destinations)
  u.Finalized=false
  u.RouteRevision++
 }
@@ -77,7 +74,7 @@ func (u *UI) Click(x,y,w,h int,snap sim.Snapshot) bool {
     u.removeWaypoint(len(u.Waypoints)-1,snap)
     return true
    }
-   if x>=48&&x<=59&&u.Selected>=0&&u.Selected<len(snap.Destinations) {
+   if x>=48&&x<=59&&(len(u.Waypoints)>0||u.Selected>=0) {
     u.refreshRoute(snap)
     u.Finalized=true
     u.PathMode=false
@@ -200,7 +197,7 @@ func (u *UI) mouseAt(ev terminal.MouseEvent,w,h int,snap sim.Snapshot,now time.T
    return true
   }
   if u.destinationAt(ev.X,ev.Y,w,h,snap)>=0 {return u.Click(ev.X,ev.Y,w,h,snap)}
-  if u.Selected>=0 {
+  {
    u.Waypoints=append(u.Waypoints,u.worldPoint(ev.X,ev.Y,w,h))
    u.refreshRoute(snap)
    return true
@@ -217,7 +214,7 @@ func (u *UI) mouseAt(ev terminal.MouseEvent,w,h int,snap sim.Snapshot,now time.T
    return true
   }
   if u.destinationAt(ev.X,ev.Y,w,h,snap)>=0 {return u.Click(ev.X,ev.Y,w,h,snap)}
-  if u.Selected>=0 {
+  {
    u.Waypoints=append(u.Waypoints,u.worldPoint(ev.X,ev.Y,w,h))
    u.refreshRoute(snap)
    return true
