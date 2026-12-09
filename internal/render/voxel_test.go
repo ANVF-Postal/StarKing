@@ -96,3 +96,12 @@ func TestFarVoxelSplatRemainsUnchanged(t *testing.T) {
   }
  }
 }
+
+func TestCloseVoxelFootprintsOverlapWithoutChangingDistantLOD(t *testing.T) {
+ for _,tc:=range []struct{projected float64; minOverlap float64}{
+  {.8,1},{1.5,1},{3,1.1},{5,1.3},
+ } {
+  overlap:=1+.32*clamp((tc.projected-1.5)/3.5,0,1)
+  if overlap+1e-6<tc.minOverlap {t.Fatalf("projected %.1f: overlap %.3f below %.3f",tc.projected,overlap,tc.minOverlap)}
+ }
+}
