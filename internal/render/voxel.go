@@ -129,52 +129,8 @@ func drawVoxelRock(f *Frame,rock voxelRock,center v3,rotation,radius,focal,tint 
    }
   }
  }
- // Fill only small screen-space holes enclosed by this rock's projected
- // surface. The original splats are sparse samples, not an opaque shell:
- // increasing their size cannot reliably close holes between samples.
- // This local pass is linear in the projected bounds, not voxel faces.
- fillVoxelSurfaceGaps(f,center,radius,focal)
+ // Fill remaining pixels by intersecting the actual occupied voxel volume.
+ // A sparse point cloud cannot form a watertight surface at close range.
+ fillVoxelVolumeGaps(f,rock,center,rotation,radius,focal,tint,albedo)
 
-}
-
-func fillVoxelSurfaceGaps(f *Frame,center v3,radius,focal float64) {
- projected:=radius*focal/math.Max(center.z-radius,2)
- if projected<5 {return}
- cx:=float64(f.W)/2+center.x*focal/center.z
- cy:=float64(f.H)/2-center.y*focal/center.z
- x0:=int(math.Max(1,math.Floor(cx-projected-3)))
- x1:=int(math.Min(float64(f.W-2),math.Ceil(cx+projected+3)))
- y0:=int(math.Max(1,math.Floor(cy-projected-3)))
- y1:=int(math.Min(float64(f.H-2),math.Ceil(cy+projected+3)))
- if x0>x1||y0>y1 {return}
- // Two conservative 3x3 closing passes handle gaps up to a few pixels.
- // Capture each pass's candidates before writing, avoiding order bias.
- type patch struct {idx int;depth float64;color RGB}
- for pass:=0;pass<2;pass++ {
-  patches:=make([]patch,0,128)
-  for y:=y0;y<=y1;y++ {for x:=x0;x<=x1;x++ {
-   idx:=y*f.W+x
-   if f.Depth[idx]<1e7 {continue}
-   neighbors:=0
-   var rr,gg,bb,depth float64
-   minDepth,maxDepth:=math.MaxFloat64,0.
-   for dy:=-1;dy<=1;dy++ {for dx:=-1;dx<=1;dx++ {
-    if dx==0&&dy==0 {continue}
-    ni:=(y+dy)*f.W+x+dx
-    z:=f.Depth[ni]
-    if z<center.z-radius||z>center.z+radius {continue}
-    neighbors++
-    rr+=float64(f.Pixels[ni].R);gg+=float64(f.Pixels[ni].G);bb+=float64(f.Pixels[ni].B)
-    depth+=z
-    if z<minDepth {minDepth=z};if z>maxDepth {maxDepth=z}
-   }}
-   // Require surrounding coverage on several sides, rather than
-   // expanding the silhouette into empty space.
-   if neighbors<5||maxDepth-minDepth>radius*.38 {continue}
-   inv:=1/float64(neighbors)
-   patches=append(patches,patch{idx,depth*inv,RGB{uint8(rr*inv),uint8(gg*inv),uint8(bb*inv)}})
-  }}
-  if len(patches)==0 {break}
-  for _,p:=range patches {f.Depth[p.idx]=p.depth;f.Pixels[p.idx]=p.color}
- }
 }
