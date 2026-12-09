@@ -120,7 +120,11 @@ func drawVoxelRock(f *Frame,rock voxelRock,center v3,rotation,radius,focal,tint 
       corner:=math.Max(0,(ux-.55)/.45)*math.Max(0,(uy-.55)/.45)
       coverage*=1-.35*soften*clamp(corner,0,1)
      }
-     // An occupied voxel is opaque. Alpha-blending its edge against the\n     // starfield leaves background stars visible through solid rock.\n     // Coverage is antialiasing, not physical transparency.\n     if coverage>=.5 {f.Pixels[idx]=color} else {f.Pixels[idx]=blend(f.Pixels[idx],color,coverage)}\n     f.Depth[idx]=pz
+     // An occupied voxel is opaque. Alpha-blending its edge against the 
+     // starfield leaves background stars visible through solid rock. 
+     // Coverage is antialiasing, not physical transparency. 
+     if coverage>=.5 {f.Pixels[idx]=color} else {f.Pixels[idx]=blend(f.Pixels[idx],color,coverage)} 
+     f.Depth[idx]=pz
     }
    }
   }
