@@ -134,8 +134,7 @@ func drawVoxelRock(f *Frame,rock voxelRock,center v3,rotation,radius,focal,tint 
 }
 
 func fillVoxelSurfaceGaps(f *Frame,center v3,radius,focal float64) {
- if center.z<=radius+2 {return} // near-plane intersections need clipping
- projected:=radius*focal/(center.z-radius)
+ projected:=radius*focal/math.Max(center.z-radius,2)
  if projected<5 {return}
  cx:=float64(f.W)/2+center.x*focal/center.z
  cy:=float64(f.H)/2-center.y*focal/center.z
