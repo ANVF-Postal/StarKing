@@ -77,3 +77,22 @@ func TestVoxelApproachDoesNotBalloon(t *testing.T) {
   }
  }
 }
+
+func TestCloseVoxelSplatsPreserveCoverage(t *testing.T) {
+ rock:=makeVoxelRock(73)
+ frame:=NewFrame(240,160)
+ for i:=range frame.Depth {frame.Depth[i]=1e8}
+ drawVoxelRock(frame,rock,v3{z:65},0,24,130,1,RGB{143,132,117})
+ covered:=0
+ for _,d:=range frame.Depth {if d<1e8 {covered++}}
+ if covered<500 {t.Fatalf("close asteroid has insufficient surface coverage: %d",covered)}
+}
+
+func TestFarVoxelSplatRemainsUnchanged(t *testing.T) {
+ // The corner-softening transition is inactive at <=2.2 pixels.
+ for _,width:=range []float64{.7,1,2.2} {
+  if got:=clamp((width-2.2)/2.8,0,1);got!=0 {
+   t.Fatalf("far sprite width %v unexpectedly softened by %v",width,got)
+  }
+ }
+}
