@@ -105,3 +105,20 @@ func TestCloseVoxelFootprintsOverlapWithoutChangingDistantLOD(t *testing.T) {
   if overlap+1e-6<tc.minOverlap {t.Fatalf("projected %.1f: overlap %.3f below %.3f",tc.projected,overlap,tc.minOverlap)}
  }
 }
+
+func TestVoxelGapFillOccludesBackground(t *testing.T) {
+ f:=NewFrame(31,31)
+ for i:=range f.Depth {f.Depth[i]=1e8;f.Pixels[i]=RGB{220,220,220}}
+ // A small enclosed starfield hole in an otherwise solid projected rock.
+ for y:=12;y<=18;y++ {for x:=12;x<=18;x++ {
+  if x==15&&y==15 {continue}
+  i:=y*f.W+x
+  f.Depth[i]=40
+  f.Pixels[i]=RGB{62,47,34}
+ }}
+ fillVoxelSurfaceGaps(f,v3{z:45},12,40)
+ i:=15*f.W+15
+ if f.Depth[i]>=1e7 {t.Fatal("background still visible through enclosed voxel hole")}
+ if f.Pixels[i].R>90 {t.Fatalf("background star leaked through voxel hole: %+v",f.Pixels[i])}
+ if f.Depth[11*f.W+11]<1e7 {t.Fatal("gap fill grew beyond rock boundary")}
+}
