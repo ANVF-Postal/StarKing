@@ -106,19 +106,31 @@ func TestCloseVoxelFootprintsOverlapWithoutChangingDistantLOD(t *testing.T) {
  }
 }
 
-func TestVoxelGapFillOccludesBackground(t *testing.T) {
- f:=NewFrame(31,31)
- for i:=range f.Depth {f.Depth[i]=1e8;f.Pixels[i]=RGB{220,220,220}}
- // A small enclosed starfield hole in an otherwise solid projected rock.
- for y:=12;y<=18;y++ {for x:=12;x<=18;x++ {
-  if x==15&&y==15 {continue}
-  i:=y*f.W+x
-  f.Depth[i]=40
-  f.Pixels[i]=RGB{62,47,34}
- }}
- fillVoxelSurfaceGaps(f,v3{z:45},12,40)
- i:=15*f.W+15
- if f.Depth[i]>=1e7 {t.Fatal("background still visible through enclosed voxel hole")}
- if f.Pixels[i].R>90 {t.Fatalf("background star leaked through voxel hole: %+v",f.Pixels[i])}
- if f.Depth[11*f.W+11]<1e7 {t.Fatal("gap fill grew beyond rock boundary")}
+func TestVoxelVolumeOccludesStarsThroughLargeRock(t *testing.T) {
+ rock:=makeVoxelRock(73)
+ f:=NewFrame(200,140)
+ for i:=range f.Depth {f.Depth[i]=1e8;f.Pixels[i]=RGB{240,240,240}}
+ // The ray through the center must hit solid occupancy, even with zero
+ // point sprites. This catches the sparse-point-cloud transparency bug.
+ fillVoxelVolumeGaps(f,rock,v3{z:75},0,34,110,1,RGB{143,132,117})
+ idx:=(f.H/2)*f.W+f.W/2
+ if f.Depth[idx]>=1e8 {t.Fatal("center of large asteroid is transparent to stars")}
+ if f.Pixels[idx].R>=220 {t.Fatal("bright starfield leaked through solid asteroid")}
+ // Off-rock stars must not be covered by the ray fallback.
+ if f.Depth[0]<1e8 {t.Fatal("voxel fallback expanded into empty space")}
+}
+
+func TestVoxelVolumeCoverageAcrossApproach(t *testing.T) {
+ rock:=makeVoxelRock(73)
+ for _,distance:=range []float64{180,120,75,52} {
+  f:=NewFrame(200,140)
+  for i:=range f.Depth {f.Depth[i]=1e8}
+  drawVoxelRock(f,rock,v3{z:distance},0,34,110,1,RGB{143,132,117})
+  // All central rays within a modest solid core should have depth.
+  holes:=0
+  for y:=f.H/2-6;y<=f.H/2+6;y++ {for x:=f.W/2-6;x<=f.W/2+6;x++ {
+   if f.Depth[y*f.W+x]>=1e8 {holes++}
+  }}
+  if holes>0 {t.Fatalf("distance %.0f: %d transparent pixels in asteroid core",distance,holes)}
+ }
 }
