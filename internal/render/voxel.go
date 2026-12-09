@@ -77,12 +77,17 @@ func drawVoxelRock(f *Frame,rock voxelRock,center v3,rotation,radius,focal,tint 
   screenY:=float64(f.H)/2-py*focal/pz
   // Use the voxel's actual perspective, never the asteroid's nearest
   // bounding-sphere depth. Limit splat size for cheap near-field rendering.
-  width:=clamp(voxelWidth*focal/pz, .7, 12)
+  // Adjacent surface voxels are not guaranteed to project edge-to-edge:
+  // rotation and curvature leave diagonal gaps. A modest overlap covers
+  // them without the geometry cost of cube faces.
+  projectedWidth:=voxelWidth*focal/pz
+  overlap:=1+.32*clamp((projectedWidth-1.5)/3.5,0,1)
+  width:=clamp(projectedWidth*overlap, .9, 12)
   half:=width*.5
   // At close range the old square footprint exposes obvious flat tiles.
   // Round only the corners of large splats. A generous flat center and
   // overlapping silhouettes retain coverage without costly cube geometry.
-  soften:=clamp((width-2.2)/2.8,0,1)
+  soften:=clamp((width-3)/4,0,.45)
   minX:=int(math.Floor(sx-half))
   maxX:=int(math.Ceil(sx+half))
   minY:=int(math.Floor(screenY-half))
@@ -113,7 +118,7 @@ func drawVoxelRock(f *Frame,rock voxelRock,center v3,rotation,radius,focal,tint 
       ux:=math.Abs((float64(xx)+.5-sx)/half)
       uy:=math.Abs((float64(yy)+.5-screenY)/half)
       corner:=math.Max(0,(ux-.55)/.45)*math.Max(0,(uy-.55)/.45)
-      coverage*=1-.75*soften*clamp(corner,0,1)
+      coverage*=1-.35*soften*clamp(corner,0,1)
      }
      f.Pixels[idx]=blend(f.Pixels[idx],color,coverage)
      f.Depth[idx]=pz
